@@ -3,7 +3,7 @@ name = "crewai-oneagent-demo"
 version = "0.1.0"
 requires-python = ">=3.11,<3.14"
 dependencies = [
-    "crewai==1.15.48",
+    "crewai==1.15.49",
     "fastapi==0.163.1",
     "uvicorn==0.54.0",
 ]
