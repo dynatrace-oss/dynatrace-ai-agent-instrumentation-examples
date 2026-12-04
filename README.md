@@ -75,7 +75,7 @@ Monitor specific AI provider SDKs with Dynatrace.
 | [Microsoft Foundry](./microsoft-foundry/oneagent/) | `azure-ai-projects` 2.11.0 <!-- renovate: datasource=pypi depName=azure-ai-projects --> | [✓\*](./microsoft-foundry/oneagent/) | — | — |
 | [Together AI](./together/openinference/) | `together` 2.41.0 <!-- renovate: datasource=pypi depName=together --> | — | [✓](./together/openinference/) <img src="https://opentelemetry.io/img/logos/opentelemetry-logo-nav.png" width="16"> | — |
 | [Mistral](./mistral/) | `mistralai` 3.7.0 <!-- renovate: datasource=pypi depName=mistralai --> | [✓](./mistral/oneagent/) | [✓](./mistral/openinference/) <img src="https://opentelemetry.io/img/logos/opentelemetry-logo-nav.png" width="16"> | — |
-| [Ollama](./ollama/oneagent/) | `ollama` 0.6.3 <!-- renovate: datasource=pypi depName=ollama --> | [✓](./ollama/oneagent/) | [✓](./ollama/openinference/) <img src="https://opentelemetry.io/img/logos/opentelemetry-logo-nav.png" width="16"> | — |
+| [Ollama](./ollama/oneagent/) | `ollama` 0.6.5 <!-- renovate: datasource=pypi depName=ollama --> | [✓](./ollama/oneagent/) | [✓](./ollama/openinference/) <img src="https://opentelemetry.io/img/logos/opentelemetry-logo-nav.png" width="16"> | — |
 | [OpenAI](./openai/) | `openai` 3.61.0 <!-- renovate: datasource=pypi depName=openai --> | [✓](./openai/oneagent/) | [✓](./openai/openinference/) <img src="https://opentelemetry.io/img/logos/opentelemetry-logo-nav.png" width="16"> | [✓](./openai/opentelemetry/) |
 | [vLLM](./vllm/openinference/) | `vllm` 0.33.0 <!-- renovate: datasource=pypi depName=vllm --> | — | [✓](./vllm/openinference/) | — |
 
