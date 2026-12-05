@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = [
     "openai==3.61.0",
-    "openinference-instrumentation-openai==0.1.73",
-    "opentelemetry-sdk==1.45.2",
-    "opentelemetry-exporter-otlp==1.45.2",
+    "openinference-instrumentation-openai==0.1.78",
+    "opentelemetry-sdk==1.46.1",
+    "opentelemetry-exporter-otlp==1.46.1",
 ]

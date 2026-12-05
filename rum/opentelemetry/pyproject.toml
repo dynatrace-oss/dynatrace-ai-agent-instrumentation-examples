@@ -4,8 +4,8 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
     "pydantic-ai==2.69.0",
-    "fastapi==0.163.1",
-    "uvicorn[standard]==0.54.0",
+    "fastapi==0.165.2",
+    "uvicorn[standard]==0.55.0",
     "python-dotenv",
     "boto3==1.44.19",
     "openai==3.61.0",
@@ -14,4 +14,4 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-demo = ["playwright==1.65.2"]
+demo = ["playwright==1.65.3"]
