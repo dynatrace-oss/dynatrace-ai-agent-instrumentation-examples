@@ -104,7 +104,7 @@ Monitor AI agent frameworks with Dynatrace.
 | [n8n](./n8n/opentelemetry/) | `n8n` 2.49.0 <!-- renovate: datasource=docker depName=docker.n8n.io/n8nio/n8n --> | — | — | [✓](./n8n/opentelemetry/) <img src="https://opentelemetry.io/img/logos/opentelemetry-logo-nav.png" width="16"> |
 | [OGX](./ogx/) | `ogx` 1.5.0 <!-- renovate: datasource=pypi depName=ogx --> | [✓](./ogx/oneagent/) | — | [✓](./ogx/opentelemetry/) |
 | [OpenAI Agents SDK](./openai-agents/opentelemetry/) | `openai-agents` 0.26.2 <!-- renovate: datasource=pypi depName=openai-agents --> | — | [✓](./openai-agents/openinference/) <img src="https://opentelemetry.io/img/logos/opentelemetry-logo-nav.png" width="16"> | [✓](./openai-agents/opentelemetry/) <img src="https://opentelemetry.io/img/logos/opentelemetry-logo-nav.png" width="16"> |
-| [Pydantic AI](./pydantic-ai/opentelemetry/) | `pydantic-ai` 2.69.0 <!-- renovate: datasource=pypi depName=pydantic-ai --> | — | — | [✓](./pydantic-ai/opentelemetry/) <img src="https://opentelemetry.io/img/logos/opentelemetry-logo-nav.png" width="16"> |
+| [Pydantic AI](./pydantic-ai/opentelemetry/) | `pydantic-ai` 2.79.0 <!-- renovate: datasource=pypi depName=pydantic-ai --> | — | — | [✓](./pydantic-ai/opentelemetry/) <img src="https://opentelemetry.io/img/logos/opentelemetry-logo-nav.png" width="16"> |
 | [Real User Monitoring](./rum/opentelemetry/) | — | — | — | [✓](./rum/opentelemetry/) <img src="https://opentelemetry.io/img/logos/opentelemetry-logo-nav.png" width="16"> |
 
 \* Experimental sensor — prompt input and output capture not yet supported. For LangChain, the LangChain sensor itself is not experimental, but the Google GenAI and Anthropic sensors underneath it are.
