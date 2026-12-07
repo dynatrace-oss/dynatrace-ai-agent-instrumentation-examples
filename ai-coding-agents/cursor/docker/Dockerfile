@@ -1,5 +1,5 @@
 # docker/Dockerfile.cursor-real
-FROM node:24.22.3-bookworm-slim
+FROM node:24.23.0-bookworm-slim
 
 WORKDIR /workspace
 
