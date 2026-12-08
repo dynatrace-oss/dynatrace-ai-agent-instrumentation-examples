@@ -2,7 +2,7 @@ pydantic-ai==2.79.0
 fastapi
 uvicorn[standard]
 python-dotenv
-boto3==1.44.19
+boto3==1.44.20
 openai==3.65.0
 opentelemetry-sdk
 opentelemetry-exporter-otlp-proto-http
