@@ -1,4 +1,4 @@
-boto3==1.44.19
+boto3==1.44.20
 fastapi
 uvicorn[standard]
 opentelemetry-api
