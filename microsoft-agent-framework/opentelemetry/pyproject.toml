@@ -5,7 +5,7 @@ requires-python = ">=3.11"
 dependencies = [
     "agent-framework-core==1.27.0",
     "agent-framework-openai",
-    "opentelemetry-sdk<1.46",
+    "opentelemetry-sdk<1.47",
     "opentelemetry-exporter-otlp-proto-http",
     "python-dotenv",
 ]
