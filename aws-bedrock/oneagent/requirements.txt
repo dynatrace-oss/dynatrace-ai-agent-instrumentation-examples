@@ -1,4 +1,4 @@
-boto3==1.44.20
+boto3==1.44.21
 
 # dynatrace oneagent
 oneagent-sdk
