@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 from typing import Any
 
@@ -12,6 +13,9 @@ from claude_agent_sdk import (
     tool,
 )
 
+log = logging.getLogger(__name__)
+
+MAX_ATTEMPTS = 2
 DEFAULT_MODEL = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
 
 SYSTEM_PROMPT = (
@@ -52,7 +56,7 @@ async def count_syllables(args: dict[str, Any]) -> dict[str, Any]:
 _haiku_tools = create_sdk_mcp_server(name="haiku", tools=[count_syllables])
 
 
-def _options() -> ClaudeAgentOptions:
+def _options(stderr_lines: list[str]) -> ClaudeAgentOptions:
     return ClaudeAgentOptions(
         model=os.environ.get("ANTHROPIC_MODEL_ID") or DEFAULT_MODEL,
         system_prompt=SYSTEM_PROMPT,
@@ -60,6 +64,7 @@ def _options() -> ClaudeAgentOptions:
         mcp_servers={"haiku": _haiku_tools},
         allowed_tools=["mcp__haiku__count_syllables"],
         max_turns=4,
+        stderr=stderr_lines.append,
         setting_sources=[],
         # Route the bundled Claude Code CLI to Bedrock with the process's AWS credentials.
         env={
@@ -69,16 +74,36 @@ def _options() -> ClaudeAgentOptions:
     )
 
 
-async def write_haiku(topic: str) -> str:
+async def _run_query(topic: str, stderr_lines: list[str]) -> str:
     text = ""
-    async for message in query(prompt=f"Topic: {topic}", options=_options()):
+    async for message in query(prompt=f"Topic: {topic}", options=_options(stderr_lines)):
         if isinstance(message, AssistantMessage):
             parts = [b.text for b in message.content if isinstance(b, TextBlock)]
             if parts:
                 text = "".join(parts)
-        elif isinstance(message, ResultMessage) and message.result:
-            text = message.result
+        elif isinstance(message, ResultMessage):
+            if message.is_error:
+                raise RuntimeError(f"agent run failed: {message.result}")
+            if message.result:
+                text = message.result
     return text.strip()
+
+
+async def write_haiku(topic: str) -> str:
+    """Run the agent, retrying once; failures are logged with the CLI's stderr."""
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        stderr_lines: list[str] = []
+        try:
+            return await _run_query(topic, stderr_lines)
+        except Exception:
+            log.exception(
+                "claude-agent-sdk query failed (attempt %d/%d); CLI stderr:\n%s",
+                attempt,
+                MAX_ATTEMPTS,
+                "\n".join(stderr_lines[-50:]) or "<empty>",
+            )
+            if attempt == MAX_ATTEMPTS:
+                raise
 
 
 def main():
