@@ -97,12 +97,9 @@ func TestAWSBedrockAgentCoreOneAgentOpenTelemetry(t *testing.T) {
 | filter span.name == "invoke_harness"
 | filter dt.openpipeline.source != "oneagent"`, service)))
 
-	// The metric the AI Observability app's cost/latency charts read. Unlike
-	// the span, this app exports it via a real OTel SDK MeterProvider/OTLP
-	// exporter (main.py's setup_metrics_instrumentation()) -- confirmed
-	// empirically that PPX's span-derived metric extraction, which covers
-	// this same pair of metrics for OneAgent-sourced spans, was not
-	// producing data for this span on the tested tenant (waited 24+ minutes,
-	// zero datapoints), so direct export is the only path that works here.
+	// The app exports the duration metric via its own OTel SDK MeterProvider.
 	assertGenAIDurationMetric(t, service)
+
+	// PPX extracts GenAI metrics from the OneAgent spans.
+	assertPPXDurationAndTokenMetrics(t, service)
 }

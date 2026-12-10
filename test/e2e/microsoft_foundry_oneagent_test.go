@@ -78,4 +78,7 @@ func TestMicrosoftFoundryOneAgent(t *testing.T) {
 | sort timestamp desc
 | limit 1`,
 		"Backend mocked: in-process HTTPS stub serves the Foundry agents API via AZURE_AI_PROJECT_ENDPOINT. The OneAgent Foundry sensor instruments agent management calls only, so no token usage or message attributes are expected; gen_ai.system_instructions requires the Foundry prompt capture feature. Set AZURE_AI_PROJECT_ENDPOINT plus Entra ID credentials for live validation.")
+
+	// PPX extracts GenAI metrics from the OneAgent spans.
+	assertPPXDurationMetric(t, "microsoft-foundry/oneagent")
 }

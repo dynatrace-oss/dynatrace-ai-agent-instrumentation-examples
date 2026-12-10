@@ -58,4 +58,7 @@ func TestAWSStrandsOneAgent(t *testing.T) {
 | filter isNotNull(gen_ai.guardrail.input.content)
 | sort start_time desc
 | limit 1`)
+
+	// PPX extracts GenAI metrics from the OneAgent spans.
+	assertPPXDurationAndTokenMetrics(t, "aws-strands/oneagent")
 }

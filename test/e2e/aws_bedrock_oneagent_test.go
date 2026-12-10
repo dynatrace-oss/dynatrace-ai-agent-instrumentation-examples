@@ -35,4 +35,7 @@ func TestAWSBedrockOneAgent(t *testing.T) {
 | filter isNotNull(dt.smartscape.service)
 | sort start_time desc
 | limit 1`)
+
+	// PPX extracts GenAI metrics from the OneAgent spans.
+	assertPPXDurationAndTokenMetrics(t, "aws-bedrock/oneagent")
 }
