@@ -5,6 +5,18 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
+  # Map OpenInference cache and reasoning token counts to OTel GenAI attributes.
+  # Only set when the provider reports them and no native gen_ai.* value exists.
+  # Keep first in the traces pipeline: later processors may drop the llm.* source.
+  transform/cache_reasoning_tokens:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["gen_ai.usage.cache_read.input_tokens"], attributes["llm.token_count.prompt_details.cache_read"]) where attributes["llm.token_count.prompt_details.cache_read"] != nil and attributes["gen_ai.usage.cache_read.input_tokens"] == nil
+          - set(attributes["gen_ai.usage.cache_write.input_tokens"], attributes["llm.token_count.prompt_details.cache_write"]) where attributes["llm.token_count.prompt_details.cache_write"] != nil and attributes["gen_ai.usage.cache_write.input_tokens"] == nil
+          - set(attributes["gen_ai.usage.reasoning.output_tokens"], attributes["llm.token_count.completion_details.reasoning"]) where attributes["llm.token_count.completion_details.reasoning"] != nil and attributes["gen_ai.usage.reasoning.output_tokens"] == nil
+
   # OPENINFERENCE_ENABLE_GENAI_SEMCONV=true makes HaystackInstrumentor emit
   # gen_ai.* alongside llm.*, so the gen_ai_normalizer mapping is not used.
   # These statements fill attributes the instrumentor and that conversion do
@@ -125,7 +137,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [transform/haystack_gaps, transform/response_model, batch]
+      processors: [transform/cache_reasoning_tokens, transform/haystack_gaps, transform/response_model, batch]
       exporters: [otlp_http/dynatrace]
     # Second branch of the same spans: fill the Haystack gaps, keep only LLM
     # spans, and feed the metric connectors. Kept separate from the export

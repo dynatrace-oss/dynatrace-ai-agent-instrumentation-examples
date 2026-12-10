@@ -90,6 +90,10 @@ var genericOptional = []AttributeCheck{
 	// AR-044 (gen_ai.client.token.usage) is a metric, not a span attribute — it is
 	// verified via the metric-existence check (see auditSpanWithMetrics), not here.
 	{Name: "span.status_code", RuleID: "AR-047"},
+	// Not every model or call reports cache or reasoning tokens, so all optional.
+	{Name: "gen_ai.usage.cache_read.input_tokens", RuleID: "AR-067"},
+	{Name: "gen_ai.usage.reasoning.output_tokens", RuleID: "AR-069"},
+	{Name: "gen_ai.usage.cache_write.input_tokens", RuleID: "AR-092"},
 }
 
 // GenericProfile covers all provider-agnostic dashboard views.

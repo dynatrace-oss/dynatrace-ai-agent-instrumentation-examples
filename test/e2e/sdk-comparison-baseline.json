@@ -1,10 +1,11 @@
 {
-  "version": "1.8.5",
+  "version": "1.8.6",
   "scope": "current-state",
-  "date": "2026-11-23",
+  "date": "2026-12-10",
   "source_app": "Dynatrace AI Observability",
   "purpose": "Single source of truth for comparing SDK/framework telemetry coverage",
   "changelog": [
+    "1.8.6 (2026-12-10): Add optional gen_ai.usage.cache_write.input_tokens (AR-092), the current OTel GenAI name for what AR-068 calls cache_creation. The OpenInference collector configs now map llm.token_count.prompt_details.cache_read/cache_write and llm.token_count.completion_details.reasoning to AR-067, AR-092 and AR-069, which join the generic profile as optional (inherited by every extending profile). Absence never fails an audit; not every model or call reports them.",
     "1.8.5 (2026-11-23): The OneAgent Python LangChain sensor (opt-in, OneAgent 1.333) emits gen_ai.operation.kind (AR-066) values \"workflow\" (root chain), \"task\" (nested chain), \"agent\" (chat model call), \"tool\" and \"retrieval\"; the Google GenAI sensor emits the \"embeddings\" operation for the retriever's query embedding. The langchain/oneagent e2e test asserts them on real Gemini traffic and audits the workflow trace with the new oneagent-langchain profile (standalone, no dashboard), mirrored by LangChainOneAgentProfile in the Go audit code. Add optional gen_ai.tool.name (AR-089), gen_ai.tool.description (AR-090) and gen_ai.embeddings.dimension.count (AR-091), seen on that trace and listed only in that profile.",
     "1.8.4 (2026-11-19): gen_ai.operation.kind (AR-066) and gen_ai.agent.name (AR-010) are now emitted by the OneAgent Python CrewAI sensor (experimental, OneAgent 1.339): kind \"workflow\" on Crew.kickoff, \"task\" on Task.execute_sync and \"agent\" on Agent.execute_task, with the agent role (\"crew\" name on the workflow span) as the agent name and the agent model as gen_ai.request.model. The crewai/oneagent e2e test asserts them and audits them with the new oneagent-crewai profile (standalone, no dashboard), mirrored by CrewAIOneAgentProfile in the Go audit code.",
     "1.8.3 (2026-11-11): Note on gen_ai.input.messages (AR-011) and gen_ai.output.messages (AR-012) that the OneAgent Cohere, Groq, MistralAI and Ollama sensors emit them with the opt-in prompt capture feature; the matching oneagent e2e tests now assert both.",
@@ -32,7 +33,7 @@
           "dashboard": "abmodelversioning.dashboard.json",
           "description": "Provider-agnostic profile. Covers all attributes in the all_genai_views, prompts_view, cost_dashboard, latency_charts, and service_health view_rules. Used for any OTel-compliant SDK regardless of provider.",
           "required_attributes": ["AR-001_or_AR-002", "AR-003", "AR-004", "AR-005", "AR-006", "AR-007"],
-          "optional_attributes": ["AR-008", "AR-009", "AR-010", "AR-011", "AR-012", "AR-024", "AR-041", "AR-042", "AR-043", "AR-047"],
+          "optional_attributes": ["AR-008", "AR-009", "AR-010", "AR-011", "AR-012", "AR-024", "AR-041", "AR-042", "AR-043", "AR-047", "AR-067", "AR-069", "AR-092"],
           "metrics": ["AR-025", "AR-044"]
         },
         "openai": {
@@ -294,7 +295,8 @@
       "gen_ai.bedrock.guardrail.latency": "AR-088",
       "gen_ai.tool.name": "AR-089",
       "gen_ai.tool.description": "AR-090",
-      "gen_ai.embeddings.dimension.count": "AR-091"
+      "gen_ai.embeddings.dimension.count": "AR-091",
+      "gen_ai.usage.cache_write.input_tokens": "AR-092"
     },
     "non_sdk_rule_ids": {
       "dt.smartscape.service": "NS-001",
@@ -1336,7 +1338,7 @@
       "providers": ["generic"],
       "owned_by": "framework_instrumentation",
       "used_by": [],
-      "note": "Semconv name for input tokens served from the provider cache. Emitted by OTel, OpenInference and framework instrumentations across OpenAI, Bedrock and LangGraph demos. Successor to the Anthropic-specific AR-052. Not in any audit profile yet, so absence never fails an audit."
+      "note": "Semconv name for input tokens served from the provider cache. Emitted by OTel, OpenInference and framework instrumentations across OpenAI, Bedrock and LangGraph demos; the OpenInference collector configs also derive it from llm.token_count.prompt_details.cache_read. Successor to the Anthropic-specific AR-052. Optional in the generic profile, so absence never fails an audit."
     },
     {
       "name": "gen_ai.usage.cache_creation.input_tokens",
@@ -1347,7 +1349,7 @@
       "providers": ["generic"],
       "owned_by": "framework_instrumentation",
       "used_by": [],
-      "note": "Semconv name for input tokens written to the provider cache. Successor to the Anthropic-specific AR-053. Not in any audit profile yet, so absence never fails an audit."
+      "note": "Semconv name for input tokens written to the provider cache. Superseded by gen_ai.usage.cache_write.input_tokens (AR-092) in current OTel GenAI semconv; kept for instrumentations that still emit the old name. Not in any audit profile, so absence never fails an audit."
     },
     {
       "name": "gen_ai.usage.reasoning.output_tokens",
@@ -1358,7 +1360,7 @@
       "providers": ["generic"],
       "owned_by": "framework_instrumentation",
       "used_by": [],
-      "note": "Output tokens spent on reasoning, separate from visible output. Not in any audit profile yet, so absence never fails an audit."
+      "note": "Output tokens spent on reasoning, separate from visible output. The OpenInference collector configs derive it from llm.token_count.completion_details.reasoning (OpenInference has no native gen_ai mapping for it). Optional in the generic profile, so absence never fails an audit."
     },
     {
       "name": "gen_ai.tool.definitions",
@@ -1601,6 +1603,17 @@
       "owned_by": "framework_instrumentation",
       "used_by": [],
       "note": "Vector size of an embeddings span. Set by OneAgent's Python Google GenAI sensor on Models.embed_content. Audited only by the oneagent-langchain profile, as optional."
+    },
+    {
+      "name": "gen_ai.usage.cache_write.input_tokens",
+      "rule_id": "AR-092",
+      "required_level": "optional",
+      "group": "caching-semconv",
+      "type": "span_attribute",
+      "providers": ["generic"],
+      "owned_by": "framework_instrumentation",
+      "used_by": [],
+      "note": "Input tokens written to the provider cache; current OTel GenAI name, renamed from cache_creation (AR-068). Emitted natively by OpenInference with OPENINFERENCE_ENABLE_GENAI_SEMCONV=true; the OpenInference collector configs also derive it from llm.token_count.prompt_details.cache_write. Optional in the generic profile, so absence never fails an audit."
     }
   ],
   "non_sdk_fields": [
