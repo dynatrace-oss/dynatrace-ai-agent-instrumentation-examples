@@ -83,7 +83,11 @@ async def _run_query(topic: str, stderr_lines: list[str]) -> str:
                 text = "".join(parts)
         elif isinstance(message, ResultMessage):
             if message.is_error:
-                raise RuntimeError(f"agent run failed: {message.result}")
+                raise RuntimeError(
+                    f"agent run failed: subtype={message.subtype} "
+                    f"turns={message.num_turns} stop_reason={message.stop_reason} "
+                    f"errors={message.errors} result={message.result}"
+                )
             if message.result:
                 text = message.result
     return text.strip()
