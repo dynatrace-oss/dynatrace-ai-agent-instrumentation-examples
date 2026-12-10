@@ -5,16 +5,14 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
-  # Map OpenInference cache and reasoning token counts to OTel GenAI attributes.
-  # Only set when the provider reports them and no native gen_ai.* value exists.
-  # Keep first in the traces pipeline: later processors may drop the llm.* source.
-  transform/cache_reasoning_tokens:
+  # OPENINFERENCE_ENABLE_GENAI_SEMCONV does not map reasoning tokens, so map them
+  # from the OpenInference attribute. Keep first in the traces pipeline: later
+  # processors may drop the llm.* source.
+  transform/reasoning_tokens:
     error_mode: ignore
     trace_statements:
       - context: span
         statements:
-          - set(attributes["gen_ai.usage.cache_read.input_tokens"], attributes["llm.token_count.prompt_details.cache_read"]) where attributes["llm.token_count.prompt_details.cache_read"] != nil and attributes["gen_ai.usage.cache_read.input_tokens"] == nil
-          - set(attributes["gen_ai.usage.cache_write.input_tokens"], attributes["llm.token_count.prompt_details.cache_write"]) where attributes["llm.token_count.prompt_details.cache_write"] != nil and attributes["gen_ai.usage.cache_write.input_tokens"] == nil
           - set(attributes["gen_ai.usage.reasoning.output_tokens"], attributes["llm.token_count.completion_details.reasoning"]) where attributes["llm.token_count.completion_details.reasoning"] != nil and attributes["gen_ai.usage.reasoning.output_tokens"] == nil
 
   # Gemini responses carry model_version, not model, so OpenInference does not
@@ -98,7 +96,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [transform/cache_reasoning_tokens, transform/response_model]
+      processors: [transform/reasoning_tokens, transform/response_model]
       exporters: [debug, otlp_http/dynatrace]
     traces/genai_metrics:
       receivers: [otlp]

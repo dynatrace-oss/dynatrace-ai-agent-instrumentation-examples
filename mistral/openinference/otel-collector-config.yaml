@@ -5,18 +5,6 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
-  # Map OpenInference cache and reasoning token counts to OTel GenAI attributes.
-  # Only set when the provider reports them and no native gen_ai.* value exists.
-  # Keep first in the traces pipeline: later processors may drop the llm.* source.
-  transform/cache_reasoning_tokens:
-    error_mode: ignore
-    trace_statements:
-      - context: span
-        statements:
-          - set(attributes["gen_ai.usage.cache_read.input_tokens"], attributes["llm.token_count.prompt_details.cache_read"]) where attributes["llm.token_count.prompt_details.cache_read"] != nil and attributes["gen_ai.usage.cache_read.input_tokens"] == nil
-          - set(attributes["gen_ai.usage.cache_write.input_tokens"], attributes["llm.token_count.prompt_details.cache_write"]) where attributes["llm.token_count.prompt_details.cache_write"] != nil and attributes["gen_ai.usage.cache_write.input_tokens"] == nil
-          - set(attributes["gen_ai.usage.reasoning.output_tokens"], attributes["llm.token_count.completion_details.reasoning"]) where attributes["llm.token_count.completion_details.reasoning"] != nil and attributes["gen_ai.usage.reasoning.output_tokens"] == nil
-
   # Normalize OpenInference attributes to the OTel gen_ai.* semantic conventions.
   # The built-in "openinference" source maps model, provider, token usage, tool,
   # agent and session attributes, and reconstructs the flattened
@@ -131,7 +119,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [transform/cache_reasoning_tokens, transform/pre_normalize, gen_ai_normalizer, transform/response_model]
+      processors: [transform/pre_normalize, gen_ai_normalizer, transform/response_model]
       exporters: [debug, otlp_http/dynatrace]
     # Second branch of the same spans: normalize, keep only LLM spans, and feed
     # the metric connectors. Kept separate from the export pipeline so the filter
