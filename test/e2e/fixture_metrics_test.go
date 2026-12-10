@@ -2,7 +2,11 @@ package e2e
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -187,11 +191,44 @@ func assertPPXDurationMetric(t *testing.T, serviceName string) {
 	assertPPXMetrics(t, serviceName, genAIClientOperationDurationMetric)
 }
 
+// assertPPXMetrics polls each metric (source openpipeline:spans), fails the test
+// for any that is missing, and records every result in the suite's existing
+// span-audit report (named after serviceName: "<sdk>/<instrumentation>").
 func assertPPXMetrics(t *testing.T, serviceName string, keys ...string) {
 	t.Helper()
+	var results []MetricResult
 	for _, key := range keys {
-		if !pollMetricExistsFromSource(t, serviceName, key, metricSourcePPX, 5*time.Minute) {
+		status := "absent"
+		if pollMetricExistsFromSource(t, serviceName, key, metricSourcePPX, 5*time.Minute) {
+			status = "present"
+		} else {
 			t.Errorf("metric %q with dt.metrics.source=%q not found for service %q within timeout", key, metricSourcePPX, serviceName)
 		}
+		results = append(results, MetricResult{Metric: key, Status: status})
 	}
+	appendMetricsToReport(t, serviceName, results)
+}
+
+// appendMetricsToReport adds metric results to the report written earlier by the
+// span audit for serviceName and rewrites it.
+func appendMetricsToReport(t *testing.T, serviceName string, results []MetricResult) {
+	t.Helper()
+	sdk, instrumentation, ok := strings.Cut(serviceName, "/")
+	if !ok {
+		t.Logf("warning: cannot derive report name from service %q", serviceName)
+		return
+	}
+	path := filepath.Join(repoRoot(), "test", "e2e", "reports", sdk+"-"+instrumentation+".json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Logf("warning: read report %s: %v", path, err)
+		return
+	}
+	var report SpanReport
+	if err := json.Unmarshal(data, &report); err != nil {
+		t.Logf("warning: parse report %s: %v", path, err)
+		return
+	}
+	report.Metrics = append(report.Metrics, results...)
+	writeReport(t, report)
 }
