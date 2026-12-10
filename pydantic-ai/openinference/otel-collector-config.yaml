@@ -1,0 +1,119 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # pydantic-ai reports Bedrock as "bedrock"; map it to the OTel GenAI semconv value.
+  transform/provider_semconv:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["gen_ai.provider.name"], "aws.bedrock") where attributes["gen_ai.provider.name"] == "bedrock"
+          - set(attributes["gen_ai.system"], "aws.bedrock") where attributes["gen_ai.system"] == "bedrock"
+
+  # pydantic-ai already emits gen_ai.* natively. The OpenInference processor adds the
+  # same data again as llm.*; drop that copy so Grail stores each value once.
+  transform/cleanup_raw_attrs:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - delete_matching_keys(attributes, "^llm\\..*")
+
+  # pydantic-ai sends the system prompt as the first role=system entry of
+  # gen_ai.input.messages. Move it to gen_ai.system_instructions.
+  transform/system_instructions:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["temp.msgs"], ParseJSON(attributes["gen_ai.input.messages"])) where attributes["gen_ai.input.messages"] != nil and attributes["gen_ai.system_instructions"] == nil
+          - set(attributes["gen_ai.system_instructions"], attributes["temp.msgs"][0]["parts"][0]["content"]) where attributes["temp.msgs"][0]["role"] == "system"
+          - delete_index(attributes["temp.msgs"], 0) where attributes["temp.msgs"][0]["role"] == "system"
+          - set(attributes["gen_ai.input.messages"], attributes["temp.msgs"]) where attributes["temp.msgs"] != nil
+          - delete_key(attributes, "temp.msgs") where attributes["temp.msgs"] != nil
+
+  # Metrics branch only: keep model-call spans. pydantic-ai sets gen_ai.response.model
+  # on chat spans only, not on agent or tool spans.
+  filter/genai_only:
+    error_mode: ignore
+    traces:
+      span:
+        - attributes["gen_ai.response.model"] == nil
+
+connectors:
+  # gen_ai.client.operation.duration (seconds) from chat span durations.
+  span_metrics:
+    namespace: gen_ai.client.operation
+    # Dynatrace OTLP metric ingest accepts delta temporality only.
+    aggregation_temporality: AGGREGATION_TEMPORALITY_DELTA
+    histogram:
+      unit: s
+      explicit:
+        buckets: [100ms, 250ms, 500ms, 1s, 2s, 5s, 10s, 30s, 60s]
+    dimensions:
+      - name: gen_ai.request.model
+      - name: gen_ai.response.model
+      - name: gen_ai.provider.name
+      - name: gen_ai.operation.name
+    metrics_flush_interval: 15s
+
+  # gen_ai.client.token.usage from the span token counts. The app registers no
+  # MeterProvider, so pydantic-ai's native token metric is not exported.
+  signal_to_metrics:
+    spans:
+      - name: gen_ai.client.token.usage
+        description: "Number of tokens used per LLM call, by direction"
+        unit: "{token}"
+        conditions:
+          - attributes["gen_ai.usage.input_tokens"] != nil
+        sum:
+          value: Int(attributes["gen_ai.usage.input_tokens"])
+          monotonic: true
+        attributes:
+          - key: gen_ai.token.type
+            default_value: input
+          - key: gen_ai.request.model
+          - key: gen_ai.response.model
+          - key: gen_ai.provider.name
+          - key: gen_ai.operation.name
+      - name: gen_ai.client.token.usage
+        description: "Number of tokens used per LLM call, by direction"
+        unit: "{token}"
+        conditions:
+          - attributes["gen_ai.usage.output_tokens"] != nil
+        sum:
+          value: Int(attributes["gen_ai.usage.output_tokens"])
+          monotonic: true
+        attributes:
+          - key: gen_ai.token.type
+            default_value: output
+          - key: gen_ai.request.model
+          - key: gen_ai.response.model
+          - key: gen_ai.provider.name
+          - key: gen_ai.operation.name
+
+exporters:
+  debug:
+    verbosity: detailed
+  otlp_http/dynatrace:
+    endpoint: ${env:DT_ENDPOINT}/api/v2/otlp
+    headers:
+      Authorization: "Api-Token ${env:DT_API_TOKEN}"
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [transform/provider_semconv, transform/cleanup_raw_attrs, transform/system_instructions]
+      exporters: [debug, otlp_http/dynatrace]
+    traces/genai_metrics:
+      receivers: [otlp]
+      processors: [transform/provider_semconv, filter/genai_only]
+      exporters: [span_metrics, signal_to_metrics]
+    metrics:
+      receivers: [span_metrics, signal_to_metrics]
+      exporters: [otlp_http/dynatrace]
