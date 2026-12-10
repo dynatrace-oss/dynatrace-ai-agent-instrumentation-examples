@@ -51,9 +51,11 @@ def build_agent() -> Agent:
         model = TestModel()
     else:
         from pydantic_ai.models.bedrock import BedrockConverseModel
+        from pydantic_ai.providers.bedrock import BedrockProvider
 
         # Calls Claude on AWS Bedrock with the standard AWS credential chain.
-        model = BedrockConverseModel(MODEL_ID)
+        provider = BedrockProvider(region_name=os.environ.get("AWS_DEFAULT_REGION", "us-east-1"))
+        model = BedrockConverseModel(MODEL_ID, provider=provider)
     return Agent(
         model,
         name="weather_poet",
