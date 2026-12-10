@@ -32,4 +32,7 @@ func TestAnthropicOneAgent(t *testing.T) {
 | sort timestamp desc
 | limit 1`,
 	})
+
+	// PPX extracts GenAI metrics from the OneAgent spans.
+	assertPPXDurationAndTokenMetrics(t, "anthropic/oneagent")
 }

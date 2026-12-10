@@ -18,4 +18,7 @@ func TestOGXOneAgent(t *testing.T) {
 | filter isNotNull(dt.smartscape.service)
 | filter isNull(span.status_code) or span.status_code != "error"
 | limit 1`)
+
+	// PPX extracts GenAI metrics from the OneAgent spans.
+	assertPPXDurationAndTokenMetrics(t, "ogx/oneagent")
 }

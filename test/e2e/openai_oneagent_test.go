@@ -37,4 +37,7 @@ func TestOpenAIOneAgent(t *testing.T) {
 | filter isNotNull(gen_ai.guardrail.input.content) or isNotNull(gen_ai.guardrail.output.content)
 | sort start_time desc
 | limit 1`)
+
+	// PPX extracts GenAI metrics from the OneAgent spans.
+	assertPPXDurationAndTokenMetrics(t, "openai/oneagent")
 }

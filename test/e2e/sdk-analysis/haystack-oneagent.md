@@ -28,9 +28,9 @@
 | All GenAI views gate | ✅ | Provider identity captured by experimental Haystack sensor |
 | Prompts — content | ❌ | Prompt capture (`gen_ai.input.messages` / `gen_ai.output.messages`) is not available for experimental sensors; only supported for OpenAI and AWS Bedrock sensors |
 | Prompts — model column | ✅ | `gen_ai.request.model` captured (best-effort) |
-| Latency charts | ❌ | `gen_ai.client.operation.duration` OTel metric not emitted by OneAgent; OneAgent uses its own internal pipeline |
+| Latency charts | ⚠️ | PPX extracts `gen_ai.client.operation.duration` from OneAgent spans when `com.compuware.ppx-enable-genai-operation-duration-metrics.feature` is on |
 | Cost dashboard (span tokens) | ✅ expected | Token count attributes captured on spans by experimental sensor (best-effort) |
-| Cost dashboard (metric) | ❌ | `gen_ai.client.token.usage` OTel metric not emitted by OneAgent |
+| Cost dashboard (metric) | ⚠️ | PPX extracts `gen_ai.client.token.usage` from OneAgent spans when `com.compuware.ppx-enable-genai-token-usage-metrics.feature` is on |
 | Service health tile | ✅ | FastAPI sensor captures HTTP spans with status codes |
 | Agent quick filter | N/A | App uses a simple Haystack Pipeline — not an agent framework |
 | Provider quick filter | ✅ expected | Provider identity captured by experimental Haystack sensor |
@@ -45,8 +45,8 @@ Attributes absent that cause empty charts with no visible error:
 | Attribute | Rule ID | Missing feature |
 |-----------|---------|----------------|
 | `gen_ai.input.messages` / `gen_ai.output.messages` | — | Prompt content not available; experimental sensor limitation |
-| `gen_ai.client.operation.duration` | AR-025 | Latency charts empty; OTel metric not emitted by OneAgent |
-| `gen_ai.client.token.usage` (metric) | AR-044 | Cost dashboard metric tiles empty; OTel metric not emitted by OneAgent |
+| `gen_ai.client.operation.duration` | AR-025 | Latency charts empty; extracted by PPX from OneAgent spans when its flag is on |
+| `gen_ai.client.token.usage` (metric) | AR-044 | Cost dashboard metric tiles empty; extracted by PPX from OneAgent spans when its flag is on |
 | Azure Content Safety attributes | AR-015/AR-016 | Guardrails panel empty; service not configured |
 
 ## What to fix in the example app
@@ -73,4 +73,4 @@ Not configured in this demo. Requires Azure Content Safety service setup and ins
 
 **6. OTel metrics (latency and cost metric tiles)**
 
-OneAgent does not emit `gen_ai.client.operation.duration` or `gen_ai.client.token.usage` OTel metrics. If these metric-based dashboard tiles are required, a separate OTel SDK metrics pipeline must be added to the application alongside OneAgent.
+PPX extracts `gen_ai.client.operation.duration` and `gen_ai.client.token.usage` from OneAgent spans (`dt.metrics.source == "openpipeline:spans"`) when the PPX flags `com.compuware.ppx-enable-genai-token-usage-metrics.feature` and `com.compuware.ppx-enable-genai-operation-duration-metrics.feature` are on. Without those flags, a separate OTel SDK metrics pipeline must be added alongside OneAgent.

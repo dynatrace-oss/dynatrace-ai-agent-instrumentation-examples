@@ -30,4 +30,7 @@ func TestClaudeAgentSDKOneAgent(t *testing.T) {
 | filter isNull(span.status_code) or span.status_code != "error"
 | sort timestamp desc
 | limit 1`)
+
+	// PPX extracts GenAI metrics from the OneAgent spans.
+	assertPPXDurationAndTokenMetrics(t, "claude-agent-sdk/oneagent")
 }

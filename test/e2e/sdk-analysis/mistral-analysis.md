@@ -26,9 +26,9 @@
 | All GenAI views gate | ✅ | Provider identity expected from experimental Mistral AI sensor |
 | Prompts — content | ✅ | `gen_ai.input.messages` / `gen_ai.output.messages` captured when the opt-in **Experimental Python GenAI MistralAI prompt capture [Opt-In]** feature is enabled (OneAgent 1.349+) |
 | Prompts — model column | ✅ | `gen_ai.request.model` expected from experimental Mistral AI sensor |
-| Latency charts | ❌ | OneAgent does not emit `gen_ai.client.operation.duration` OTel metric |
+| Latency charts | ⚠️ | PPX extracts `gen_ai.client.operation.duration` from OneAgent spans (`dt.metrics.source == "openpipeline:spans"`) when `com.compuware.ppx-enable-genai-operation-duration-metrics.feature` is on |
 | Cost dashboard (span tokens) | ✅ expected | Token counts on spans expected from experimental Mistral AI sensor |
-| Cost dashboard (metric) | ❌ | `gen_ai.client.token.usage` OTel metric not emitted by OneAgent |
+| Cost dashboard (metric) | ⚠️ | PPX extracts `gen_ai.client.token.usage` from OneAgent spans when `com.compuware.ppx-enable-genai-token-usage-metrics.feature` is on |
 | Service health tile | ✅ | OneAgent FastAPI sensor captures HTTP spans with status codes |
 | Agent quick filter | N/A | Direct SDK, no agent framework |
 | Provider quick filter | ✅ expected | Provider identity expected from experimental Mistral AI sensor |
@@ -40,8 +40,8 @@ Attributes absent that cause empty charts with no visible error:
 
 | Attribute | Missing feature |
 |-----------|----------------|
-| `gen_ai.client.operation.duration` | OneAgent does not emit this OTel metric; all latency charts empty |
-| `gen_ai.client.token.usage` (metric) | OneAgent does not emit this OTel metric; cost dashboard metric tiles empty |
+| `gen_ai.client.operation.duration` | PPX extracts it from OneAgent spans when the matching PPX feature flag is on; latency charts stay empty while the flags are off |
+| `gen_ai.client.token.usage` (metric) | PPX extracts it from OneAgent spans when the matching PPX feature flag is on; cost metric tiles stay empty while the flags are off |
 
 ## What to fix in the example app
 
@@ -59,4 +59,4 @@ Enable the opt-in **Experimental Python GenAI MistralAI prompt capture [Opt-In]*
 
 **4. Add an OTel metrics pipeline for latency and cost charts**
 
-OTel metrics (`gen_ai.client.operation.duration`, `gen_ai.client.token.usage`) are not emitted by OneAgent. If latency charts and the cost dashboard metric tiles are required, add a separate OTel metrics pipeline.
+PPX extracts `gen_ai.client.operation.duration` and `gen_ai.client.token.usage` from OneAgent spans (`dt.metrics.source == "openpipeline:spans"`) when the PPX flags `com.compuware.ppx-enable-genai-token-usage-metrics.feature` and `com.compuware.ppx-enable-genai-operation-duration-metrics.feature` are on. Without those flags, add a separate OTel metrics pipeline.

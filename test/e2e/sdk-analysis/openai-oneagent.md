@@ -33,9 +33,9 @@
 | All GenAI views gate | ✅ | Provider identity present via Python OpenAI sensor |
 | Prompts — content | ⚠️ optional | Requires "Python OpenAI prompt capture" enabled **and** non-streaming; streaming drops the output message |
 | Prompts — model column | ✅ | `gen_ai.request.model` captured by Python OpenAI sensor |
-| Latency charts | ❌ | OneAgent does not emit `gen_ai.client.operation.duration` OTel metric |
+| Latency charts | ⚠️ | PPX extracts `gen_ai.client.operation.duration` from OneAgent spans (`dt.metrics.source == "openpipeline:spans"`) when `com.compuware.ppx-enable-genai-operation-duration-metrics.feature` is on |
 | Cost dashboard (span tokens) | ✅ | Token counts captured from the non-streaming response body |
-| Cost dashboard (metric) | ❌ | `gen_ai.client.token.usage` OTel metric not emitted by OneAgent |
+| Cost dashboard (metric) | ⚠️ | PPX extracts `gen_ai.client.token.usage` from OneAgent spans when `com.compuware.ppx-enable-genai-token-usage-metrics.feature` is on |
 | Service health tile | ✅ | Python FastAPI sensor captures HTTP spans with status codes |
 | Agent quick filter | N/A | Direct OpenAI SDK — no agent framework |
 | Provider quick filter | ✅ | Provider identity present |
@@ -50,8 +50,8 @@ Attributes absent that cause empty charts with no visible error:
 | Attribute | Root cause |
 |-----------|-----------|
 | `gen_ai.input.messages` / `gen_ai.output.messages` | Requires "Python OpenAI prompt capture" enabled **and** non-streaming — under `stream=True` the sensor never sees an assembled response |
-| `gen_ai.client.operation.duration` | OneAgent does not emit this OTel metric |
-| `gen_ai.client.token.usage` (metric) | OneAgent does not emit this OTel metric |
+| `gen_ai.client.operation.duration` | PPX extracts it from OneAgent spans when the matching PPX feature flag is on |
+| `gen_ai.client.token.usage` (metric) | PPX extracts it from OneAgent spans when the matching PPX feature flag is on |
 
 ## What to fix
 
@@ -74,7 +74,7 @@ return response.choices[0].message.content or ""
 
 Keep `max_completion_tokens` high enough for the model to finish its answer — too low a cap truncates the completion mid-sentence and the truncated text is what lands in `gen_ai.output.messages`.
 
-**5. OTel metrics (latency charts, cost dashboard)**: Not emitted by OneAgent. Add a separate OTel metrics pipeline if latency charts (`gen_ai.client.operation.duration`) or cost dashboard metrics (`gen_ai.client.token.usage`) are required.
+**5. OTel metrics (latency charts, cost dashboard)**: PPX extracts `gen_ai.client.operation.duration` and `gen_ai.client.token.usage` from OneAgent spans (`dt.metrics.source == "openpipeline:spans"`) when the PPX flags `com.compuware.ppx-enable-genai-token-usage-metrics.feature` and `com.compuware.ppx-enable-genai-operation-duration-metrics.feature` are on. Without those flags, add a separate OTel metrics pipeline.
 
 **6. Azure mode (via `OPENAI_API_BASE`)**: If targeting Azure OpenAI, Azure Content Safety (AR-015/AR-016) still requires explicit configuration to populate guardrail views.
 
