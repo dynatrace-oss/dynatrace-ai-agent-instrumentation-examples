@@ -148,6 +148,11 @@
       "groupName": "npm dependencies (openai-agents)"
     },
     {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["openai/openinference-js/**"],
+      "groupName": "npm dependencies (openai-openinference-js)"
+    },
+    {
       "description": "One PR per main demo SDK covering every demo and the README table, so all examples stay on the same version. Must come after the generic python group to override its groupName; separateMajorMinor off so demos on an older major still land in the same PR.",
       "matchDatasources": ["pypi"],
       "matchPackageNames": [
