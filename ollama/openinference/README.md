@@ -101,7 +101,7 @@ The export pipeline runs five transform processors (see [`otel-collector-config.
 2. **`transform/request_params`** fills `gen_ai.request.temperature`/`max_tokens`/`top_p` from the `options` object nested inside `llm.invocation_parameters` (`temperature`/`num_predict`/`top_p`) when the instrumentor did not set them -- see [Attribute mapping reference](#attribute-mapping-reference) for why Ollama needs this extra nesting level.
 3. **`transform/response_model`** mirrors `gen_ai.request.model` to `gen_ai.response.model`, which the AI Observability app requires and OpenInference has no separate field for.
 4. **`transform/system_instructions`** copies the system prompt from the leading `role=system` entry of `gen_ai.input.messages` to `gen_ai.system_instructions`.
-5. **`transform/drop_duplicate_llm`** removes the raw `llm.*` attributes (token counts, model, provider, finish reason, messages, invocation parameters) once their `gen_ai.*` counterpart is set. `llm.*` keys with no `gen_ai.*` equivalent, such as `llm.token_count.total`, are kept.
+5. **`transform/drop_duplicate_llm_attrs`** removes the raw `llm.*` attributes (token counts, model, provider, finish reason, messages) once their `gen_ai.*` counterpart is set. `llm.*` keys with no `gen_ai.*` equivalent, such as `llm.invocation_parameters` and `llm.token_count.total`, are kept.
 
 ### Run it
 

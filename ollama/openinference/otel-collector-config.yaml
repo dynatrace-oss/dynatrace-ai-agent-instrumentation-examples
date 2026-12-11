@@ -48,23 +48,28 @@ processors:
           - set(cache["input_messages"], ParseJSON(attributes["gen_ai.input.messages"])) where attributes["gen_ai.input.messages"] != nil and attributes["gen_ai.system_instructions"] == nil
           - set(attributes["gen_ai.system_instructions"], String(cache["input_messages"][0]["parts"])) where cache["input_messages"] != nil and cache["input_messages"][0]["role"] == "system"
 
-  # Drop llm.* attributes that duplicate a gen_ai.* one, only when the gen_ai.*
-  # counterpart is set. llm.* keys with no gen_ai.* equivalent are kept. Must run
-  # after the transforms above that read llm.*.
-  transform/drop_duplicate_llm:
+  # Drop OpenInference llm.* attributes whose gen_ai.* counterpart is set, so spans
+  # keep only the GenAI semantic conventions. llm.* attributes without a
+  # counterpart (e.g. llm.invocation_parameters, llm.cost.*) are kept. Keep after
+  # every processor that reads llm.*.
+  transform/drop_duplicate_llm_attrs:
     error_mode: ignore
     trace_statements:
       - context: span
         statements:
           - delete_key(attributes, "llm.token_count.prompt") where attributes["gen_ai.usage.input_tokens"] != nil
           - delete_key(attributes, "llm.token_count.completion") where attributes["gen_ai.usage.output_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.prompt_details.cache_read") where attributes["gen_ai.usage.cache_read.input_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.prompt_details.cache_write") where attributes["gen_ai.usage.cache_write.input_tokens"] != nil
           - delete_key(attributes, "llm.token_count.completion_details.reasoning") where attributes["gen_ai.usage.reasoning.output_tokens"] != nil
           - delete_key(attributes, "llm.model_name") where attributes["gen_ai.request.model"] != nil
           - delete_key(attributes, "llm.provider") where attributes["gen_ai.provider.name"] != nil
+          - delete_key(attributes, "llm.system") where attributes["gen_ai.provider.name"] != nil
           - delete_key(attributes, "llm.finish_reason") where attributes["gen_ai.response.finish_reasons"] != nil
           - delete_matching_keys(attributes, "^llm\\.input_messages\\..*") where attributes["gen_ai.input.messages"] != nil
           - delete_matching_keys(attributes, "^llm\\.output_messages\\..*") where attributes["gen_ai.output.messages"] != nil
-          - delete_key(attributes, "llm.invocation_parameters") where attributes["gen_ai.request.temperature"] != nil or attributes["gen_ai.request.max_tokens"] != nil or attributes["gen_ai.request.top_p"] != nil
+          - delete_matching_keys(attributes, "^llm\\.tools\\..*") where attributes["gen_ai.tool.definitions"] != nil
+
 
   batch:
     send_batch_size: 512
@@ -148,7 +153,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [transform/reasoning_tokens, transform/request_params, transform/response_model, transform/system_instructions, transform/drop_duplicate_llm, batch]
+      processors: [transform/reasoning_tokens, transform/request_params, transform/response_model, transform/system_instructions, transform/drop_duplicate_llm_attrs, batch]
       exporters: [otlp_http/dynatrace]
     # Second branch of the same spans: keep only LLM spans, and feed
     # the metric connectors. Kept separate from the export pipeline so the filter
