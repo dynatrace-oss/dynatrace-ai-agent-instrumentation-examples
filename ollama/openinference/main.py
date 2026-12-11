@@ -30,6 +30,8 @@ def setup_instrumentation() -> None:
     provider = TracerProvider(resource=resource)
     provider.add_span_processor(BatchSpanProcessor(_otlp_exporter()))
     trace_api.set_tracer_provider(provider)
+    # Emit gen_ai.* attributes natively (alongside the llm.* ones); no collector normalization needed.
+    os.environ.setdefault("OPENINFERENCE_ENABLE_GENAI_SEMCONV", "true")
     OllamaInstrumentor().instrument(tracer_provider=provider)
 
 

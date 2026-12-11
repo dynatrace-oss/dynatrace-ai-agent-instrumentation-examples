@@ -1,7 +1,7 @@
 # Ollama + OpenInference Demo
 
 Demonstrates tracing local Ollama chat calls with Dynatrace via OpenInference instrumentation (`OllamaInstrumentor`).
-OpenInference uses its own semantic conventions (`llm.model_name`, `llm.token_count.*`, etc.) — this example normalizes them into the Dynatrace `gen_ai.*` format with the Bindplane collector's `gen_ai_normalizer` processor.
+OpenInference uses its own semantic conventions (`llm.model_name`, `llm.token_count.*`, etc.) — this example sets `OPENINFERENCE_ENABLE_GENAI_SEMCONV=true` so `OllamaInstrumentor` emits Dynatrace `gen_ai.*` attributes directly on the span. The Bindplane collector is still used to fill a few gaps and to derive metrics.
 
 Ollama itself runs locally (or on any host you point `OLLAMA_HOST` at) — there is no cloud API key involved, unlike the other provider examples in this repo. See [`ollama/oneagent`](../oneagent/) for the OneAgent-instrumented equivalent of this same app.
 
@@ -36,9 +36,9 @@ Ollama itself runs locally (or on any host you point `OLLAMA_HOST` at) — there
 
 ## Why the Bindplane collector
 
-OpenInference uses its own semantic conventions that the Dynatrace AI Observability app does not natively understand, so a collector normalizes them before they reach Dynatrace.
+`OllamaInstrumentor` emits `gen_ai.*` attributes natively (`OPENINFERENCE_ENABLE_GENAI_SEMCONV=true`, set in `main.py`), but OpenInference is span-only, so a collector is still needed to derive the `gen_ai.client.*` metrics and to apply a few small transforms.
 
-> Why not the [Dynatrace Distribution of the OpenTelemetry Collector](https://docs.dynatrace.com/docs/extend-dynatrace/opentelemetry/collector)? Its manifest does include `genainormalizerprocessor`, but it does not ship a `signal_to_metrics`-equivalent connector, so the token-usage metric (`gen_ai.client.token.usage`) couldn't be derived -- the same gap that led `openai/openinference`, `cohere/openinference`, and `anthropic/openinference` to pin the Bindplane collector instead.
+> Why not the [Dynatrace Distribution of the OpenTelemetry Collector](https://docs.dynatrace.com/docs/extend-dynatrace/opentelemetry/collector)? It does not ship a `signal_to_metrics`-equivalent connector, so the token-usage metric (`gen_ai.client.token.usage`) couldn't be derived -- the same gap that led `openai/openinference`, `cohere/openinference`, and `anthropic/openinference` to pin the Bindplane collector instead.
 
 ---
 
@@ -85,21 +85,23 @@ make install
 
 ## Run with the Bindplane collector
 
-The [Dynatrace Bindplane Distribution of OpenTelemetry Collector (DBDOT)](https://github.com/Dynatrace/dynatrace-bindplane-otel-collector) intercepts spans and normalizes OpenInference attributes to `gen_ai.*` with its built-in `gen_ai_normalizer` processor before forwarding to Dynatrace. No Dynatrace configuration needed.
+The [Dynatrace Bindplane Distribution of OpenTelemetry Collector (DBDOT)](https://github.com/Dynatrace/dynatrace-bindplane-otel-collector) intercepts spans, applies a few small transforms, derives the `gen_ai.*` metrics, and forwards everything to Dynatrace. No Dynatrace configuration needed.
 
 ```
-App  ->  Bindplane collector (transform + gen_ai_normalizer)  ->  Dynatrace Grail
+App  ->  Bindplane collector (transforms + metrics)  ->  Dynatrace Grail
 ```
 
-This example pins the collector to `ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.1.2`. The pin means a future version bump surfaces normalization changes in the e2e test.
+This example pins the collector to `ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.1.2`. The pin means a future version bump surfaces changes in the e2e test.
 
 The app knows only about `http://localhost:4318` -- it sends spans to the collector, and the collector authenticates with Dynatrace using `DT_ENDPOINT` and `DT_API_TOKEN`.
 
-The pipeline runs three processors (see [`otel-collector-config.yaml`](otel-collector-config.yaml)):
+The export pipeline runs five transform processors (see [`otel-collector-config.yaml`](otel-collector-config.yaml)):
 
-1. **`transform/pre_normalize`** extracts `temperature`/`num_predict`/`top_p` from the `options` object nested inside `llm.invocation_parameters` before the normalizer deletes that attribute -- see [Attribute mapping reference](#attribute-mapping-reference) for why Ollama needs this extra nesting level.
-2. **`gen_ai_normalizer`** (source `openinference`, `remove_originals: true`) maps the remaining OpenInference attributes to `gen_ai.*` -- including `llm.provider` (always `ollama`) to `gen_ai.provider.name`. `remove_originals` drops the raw `llm.*` attributes so exported spans carry only `gen_ai.*` fields.
+1. **`transform/reasoning_tokens`** maps `llm.token_count.completion_details.reasoning` to `gen_ai.usage.reasoning.output_tokens`, which the native `gen_ai.*` emission does not cover.
+2. **`transform/request_params`** fills `gen_ai.request.temperature`/`max_tokens`/`top_p` from the `options` object nested inside `llm.invocation_parameters` (`temperature`/`num_predict`/`top_p`) when the instrumentor did not set them -- see [Attribute mapping reference](#attribute-mapping-reference) for why Ollama needs this extra nesting level.
 3. **`transform/response_model`** mirrors `gen_ai.request.model` to `gen_ai.response.model`, which the AI Observability app requires and OpenInference has no separate field for.
+4. **`transform/system_instructions`** copies the system prompt from the leading `role=system` entry of `gen_ai.input.messages` to `gen_ai.system_instructions`.
+5. **`transform/drop_duplicate_llm_attrs`** removes the raw `llm.*` attributes (token counts, model, provider, finish reason, messages) once their `gen_ai.*` counterpart is set. `llm.*` keys with no `gen_ai.*` equivalent, such as `llm.invocation_parameters` and `llm.token_count.total`, are kept.
 
 ### Run it
 
@@ -135,24 +137,18 @@ make stop   # stop and remove the collector container
 
 ## Attribute mapping reference
 
-The collector's `gen_ai_normalizer` (source `openinference`) applies these translations and reconstructs the full conversation from indexed per-message attributes.
+`OPENINFERENCE_ENABLE_GENAI_SEMCONV=true` makes `OllamaInstrumentor` set the `gen_ai.*` attributes on the span itself (alongside the existing `llm.*`/`openinference.*` ones, which the collector then de-duplicates), including `gen_ai.request.model`, `gen_ai.provider.name` (`ollama`), `gen_ai.usage.input_tokens`/`.output_tokens`, `gen_ai.response.finish_reasons`, and the full `gen_ai.input.messages`/`gen_ai.output.messages` history. The collector only adds the following:
 
-| OpenInference source | Dynatrace target |
+| Source | Dynatrace target |
 |---|---|
-| `llm.token_count.prompt` | `gen_ai.usage.input_tokens` |
-| `llm.token_count.completion` | `gen_ai.usage.output_tokens` |
-| `llm.model_name` | `gen_ai.request.model` |
-| `llm.provider` (always `ollama`) | `gen_ai.provider.name` |
-| `llm.finish_reason` (from the response's `done_reason`) | `gen_ai.response.finish_reasons` |
-| `session.id` | `gen_ai.conversation.id` |
-| `openinference.span.kind` | `gen_ai.operation.name` (`LLM`→`chat`, `TOOL`→`execute_tool`, `AGENT`→`invoke_agent`, `RETRIEVER`→`retrieval`) |
-| `llm.input_messages.N.*` / `llm.output_messages.N.*` | `gen_ai.input.messages` / `gen_ai.output.messages` |
-| `llm.invocation_parameters` (JSON: `options.temperature`, `options.num_predict`, `options.top_p`) | `gen_ai.request.temperature` / `gen_ai.request.max_tokens` / `gen_ai.request.top_p` |
+| `llm.token_count.completion_details.reasoning` | `gen_ai.usage.reasoning.output_tokens` |
+| `llm.invocation_parameters` (JSON: `options.temperature`, `options.num_predict`, `options.top_p`) | `gen_ai.request.temperature` / `gen_ai.request.max_tokens` / `gen_ai.request.top_p` (only if not already set) |
 | _(collector `transform`)_ | `gen_ai.response.model` (mirrored from `gen_ai.request.model`) |
+| `gen_ai.input.messages` (leading `role=system` entry) | `gen_ai.system_instructions` |
 
 `session.id` and `user.id` already match the OTel standard and pass through unchanged.
 
-> **Note on request parameters:** the `ollama` Python client takes `temperature`/`num_predict`/`top_p` as keys of a single `options={...}` dict passed to `chat()`, not as flat keyword arguments like the other provider SDKs in this repo. `OllamaInstrumentor` captures every `chat()` keyword argument other than `messages`/`model`/`tools` verbatim into `llm.invocation_parameters`, so `options` shows up as a nested JSON object one level deeper than e.g. `cohere/openinference`'s flat `{"temperature": ..., "max_tokens": ...}`. The collector's `transform/pre_normalize` step accounts for this extra nesting level. Ollama has no `max_tokens` option; `num_predict` (the number of tokens to predict) is its equivalent, mapped to the standard `gen_ai.request.max_tokens`. This demo's `main.py` passes `temperature` and `num_predict` on every request; `top_p` is not passed and stays unset.
+> **Note on request parameters:** the `ollama` Python client takes `temperature`/`num_predict`/`top_p` as keys of a single `options={...}` dict passed to `chat()`, not as flat keyword arguments like the other provider SDKs in this repo. `OllamaInstrumentor` captures every `chat()` keyword argument other than `messages`/`model`/`tools` verbatim into `llm.invocation_parameters`, so `options` shows up as a nested JSON object one level deeper than e.g. `cohere/openinference`'s flat `{"temperature": ..., "max_tokens": ...}`. The collector's `transform/request_params` step accounts for this extra nesting level. Ollama has no `max_tokens` option; `num_predict` (the number of tokens to predict) is its equivalent, mapped to the standard `gen_ai.request.max_tokens`. This demo's `main.py` passes `temperature` and `num_predict` on every request; `top_p` is not passed and stays unset.
 
 ---
 
@@ -165,7 +161,7 @@ OpenInference is span-only by design (its instrumentors emit no metric instrumen
 | `gen_ai.client.operation.duration` (s) | `span_metrics` connector, on LLM spans |
 | `gen_ai.client.token.usage` (`gen_ai.token.type` = `input`/`output`) | `signal_to_metrics` connector, two sum defs |
 
-Both read the normalized `gen_ai.usage.input_tokens` / `gen_ai.usage.output_tokens` (mapped from OpenInference's `llm.token_count.*`, in turn taken from Ollama's own `prompt_eval_count`/`eval_count` response fields). Both metrics use delta temporality -- Dynatrace rejects cumulative.
+Both read the native `gen_ai.usage.input_tokens` / `gen_ai.usage.output_tokens` (in turn taken from Ollama's own `prompt_eval_count`/`eval_count` response fields). Both metrics use delta temporality -- Dynatrace rejects cumulative.
 
 ---
 
@@ -175,9 +171,13 @@ Both read the normalized `gen_ai.usage.input_tokens` / `gen_ai.usage.output_toke
 
 `OllamaInstrumentor` wraps only `ollama.chat` / `Client.chat` / `AsyncClient.chat`. Calls to `generate`, `embed`, or `embeddings` produce no spans -- there is no equivalent of the embedding processors present in `openai/openinference`'s pipeline to drop here, because Ollama's own client methods for those calls are simply untraced.
 
-### Attributes gen_ai_normalizer does not map without help
+### Attributes the native emission does not cover
 
-The `gen_ai_normalizer` `openinference` source does not parse `llm.invocation_parameters` at all -- both `gen_ai.request.temperature`, `gen_ai.request.max_tokens`, and `gen_ai.request.top_p` need the extra `transform/pre_normalize` step in [`otel-collector-config.yaml`](otel-collector-config.yaml) (see the note under [Attribute mapping reference](#attribute-mapping-reference)).
+Reasoning tokens (`llm.token_count.completion_details.reasoning`) and the request parameters nested under `options` in `llm.invocation_parameters` are mapped by the `transform/reasoning_tokens` and `transform/request_params` steps in [`otel-collector-config.yaml`](otel-collector-config.yaml) (see the note under [Attribute mapping reference](#attribute-mapping-reference)).
+
+### `OPENINFERENCE_ENABLE_GENAI_SEMCONV` support is package-version-dependent
+
+The env var is read by the shared `openinference-instrumentation` core. If spans come out without `gen_ai.*` attributes, confirm the installed `openinference-instrumentation`/`openinference-instrumentation-ollama` versions support this flag (check the installed package's `config.py` for `OPENINFERENCE_ENABLE_GENAI_SEMCONV`) before assuming the pipeline is broken.
 
 Prompt caching (`gen_ai.prompt_caching` / `gen_ai.cache.type`) is not applicable here -- Ollama's chat API has no prompt-caching concept.
 
@@ -197,7 +197,7 @@ Prompt caching (`gen_ai.prompt_caching` / `gen_ai.cache.type`) is not applicable
 
 **Spans visible in Distributed Tracing but not in AI Observability:**
 - AI Observability requires `gen_ai.provider.name` (or `gen_ai.system`) to be set on the span.
-- Confirm the `gen_ai_normalizer` processor ran -- the raw `llm.*` attributes should be gone and `gen_ai.*` attributes present in the collector debug output (`make logs`).
+- Confirm the spans carry native `gen_ai.*` attributes in the collector debug output (`make logs`); if not, check `OPENINFERENCE_ENABLE_GENAI_SEMCONV` support in the installed packages.
 
 **Port conflict:**
 - Ensure nothing else is listening on `4318`: `lsof -i :4318`.

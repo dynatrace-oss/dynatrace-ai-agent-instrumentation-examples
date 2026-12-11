@@ -5,39 +5,32 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
-  # Reads llm.invocation_parameters before gen_ai_normalizer deletes it below.
-  # OllamaInstrumentor nests temperature/num_predict/top_p under an "options"
-  # object (the ollama Python client's chat(options={...}) kwarg) rather than
-  # as flat invocation_parameters keys like the other provider SDKs in this
-  # repo, so the JSON path here goes one level deeper than e.g.
-  # cohere/openinference or anthropic/openinference use.
-  transform/pre_normalize:
+  # OPENINFERENCE_ENABLE_GENAI_SEMCONV does not map reasoning tokens, so map them
+  # from the OpenInference attribute. Keep first in the traces pipeline: later
+  # processors may drop the llm.* source.
+  transform/reasoning_tokens:
     error_mode: ignore
     trace_statements:
       - context: span
         statements:
-          - set(attributes["temp.invocation_params"], ParseJSON(attributes["llm.invocation_parameters"])) where attributes["llm.invocation_parameters"] != nil
-          - set(attributes["gen_ai.request.temperature"], attributes["temp.invocation_params"]["options"]["temperature"]) where attributes["temp.invocation_params"]["options"]["temperature"] != nil
-          - set(attributes["gen_ai.request.max_tokens"], attributes["temp.invocation_params"]["options"]["num_predict"]) where attributes["temp.invocation_params"]["options"]["num_predict"] != nil
-          - set(attributes["gen_ai.request.top_p"], attributes["temp.invocation_params"]["options"]["top_p"]) where attributes["temp.invocation_params"]["options"]["top_p"] != nil
-          - delete_key(attributes, "temp.invocation_params") where attributes["temp.invocation_params"] != nil
+          - set(attributes["gen_ai.usage.reasoning.output_tokens"], attributes["llm.token_count.completion_details.reasoning"]) where attributes["llm.token_count.completion_details.reasoning"] != nil and attributes["gen_ai.usage.reasoning.output_tokens"] == nil
 
-  # Normalize OpenInference attributes to the OTel gen_ai.* semantic conventions.
-  # The built-in "openinference" source maps model, provider, token usage, tool
-  # and session attributes, and reconstructs llm.output_messages.0.* into
-  # gen_ai.output.messages — OllamaInstrumentor emits a flat single-message
-  # response (no Anthropic-style content-block nesting), so no extra fixup
-  # transform is needed here. remove_originals drops the raw llm.* attributes
-  # so the exported spans carry only gen_ai.* fields.
-  gen_ai_normalizer:
-    sources:
-      - name: openinference
-        remove_originals: true
+  # OPENINFERENCE_ENABLE_GENAI_SEMCONV=true (set in main.py) makes OllamaInstrumentor emit
+  # gen_ai.* attributes natively. Ollama's chat(options={...}) nests temperature/num_predict/
+  # top_p under an "options" object in llm.invocation_parameters, so fill any request
+  # parameters the instrumentor did not set from that JSON.
+  transform/request_params:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(cache["params"], ParseJSON(attributes["llm.invocation_parameters"])) where attributes["llm.invocation_parameters"] != nil
+          - set(attributes["gen_ai.request.temperature"], cache["params"]["options"]["temperature"]) where cache["params"]["options"]["temperature"] != nil and attributes["gen_ai.request.temperature"] == nil
+          - set(attributes["gen_ai.request.max_tokens"], cache["params"]["options"]["num_predict"]) where cache["params"]["options"]["num_predict"] != nil and attributes["gen_ai.request.max_tokens"] == nil
+          - set(attributes["gen_ai.request.top_p"], cache["params"]["options"]["top_p"]) where cache["params"]["options"]["top_p"] != nil and attributes["gen_ai.request.top_p"] == nil
 
-  # gen_ai_normalizer maps llm.model_name -> gen_ai.request.model but does not
-  # emit gen_ai.response.model (OpenInference has no separate response-model
-  # field). The Dynatrace AI Observability app requires gen_ai.response.model,
-  # so mirror the request model when the response has not set one.
+  # Mirror the request model into gen_ai.response.model when the response has not set
+  # one; the Dynatrace AI Observability app requires gen_ai.response.model.
   transform/response_model:
     error_mode: ignore
     trace_statements:
@@ -45,8 +38,8 @@ processors:
         statements:
           - set(attributes["gen_ai.response.model"], attributes["gen_ai.request.model"]) where attributes["gen_ai.request.model"] != nil and attributes["gen_ai.response.model"] == nil
 
-  # The normalizer keeps the system prompt as the leading message in
-  # gen_ai.input.messages; copy its parts to gen_ai.system_instructions.
+  # OpenInference sends the system prompt only as the first role=system entry of
+  # gen_ai.input.messages. Copy its parts to gen_ai.system_instructions.
   transform/system_instructions:
     error_mode: ignore
     trace_statements:
@@ -55,12 +48,35 @@ processors:
           - set(cache["input_messages"], ParseJSON(attributes["gen_ai.input.messages"])) where attributes["gen_ai.input.messages"] != nil and attributes["gen_ai.system_instructions"] == nil
           - set(attributes["gen_ai.system_instructions"], String(cache["input_messages"][0]["parts"])) where cache["input_messages"] != nil and cache["input_messages"][0]["role"] == "system"
 
+  # Drop OpenInference llm.* attributes whose gen_ai.* counterpart is set, so spans
+  # keep only the GenAI semantic conventions. llm.* attributes without a
+  # counterpart (e.g. llm.invocation_parameters, llm.cost.*) are kept. Keep after
+  # every processor that reads llm.*.
+  transform/drop_duplicate_llm_attrs:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - delete_key(attributes, "llm.token_count.prompt") where attributes["gen_ai.usage.input_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.completion") where attributes["gen_ai.usage.output_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.prompt_details.cache_read") where attributes["gen_ai.usage.cache_read.input_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.prompt_details.cache_write") where attributes["gen_ai.usage.cache_write.input_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.completion_details.reasoning") where attributes["gen_ai.usage.reasoning.output_tokens"] != nil
+          - delete_key(attributes, "llm.model_name") where attributes["gen_ai.request.model"] != nil
+          - delete_key(attributes, "llm.provider") where attributes["gen_ai.provider.name"] != nil
+          - delete_key(attributes, "llm.system") where attributes["gen_ai.provider.name"] != nil
+          - delete_key(attributes, "llm.finish_reason") where attributes["gen_ai.response.finish_reasons"] != nil
+          - delete_matching_keys(attributes, "^llm\\.input_messages\\..*") where attributes["gen_ai.input.messages"] != nil
+          - delete_matching_keys(attributes, "^llm\\.output_messages\\..*") where attributes["gen_ai.output.messages"] != nil
+          - delete_matching_keys(attributes, "^llm\\.tools\\..*") where attributes["gen_ai.tool.definitions"] != nil
+
+
   batch:
     send_batch_size: 512
     timeout: 5s
 
-  # Keep only spans that represent an LLM call (gen_ai.request.model is set by the
-  # normalizer on LLM spans). Feeds the metrics connectors so the derived metrics
+  # Keep only spans that represent an LLM call (gen_ai.request.model is set natively
+  # on LLM spans). Feeds the metrics connectors so the derived metrics
   # cover LLM calls only. Used solely on the metrics branch — the export pipeline
   # is left untouched so all spans still reach Distributed Tracing.
   filter/genai_only:
@@ -137,14 +153,14 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [transform/pre_normalize, gen_ai_normalizer, transform/response_model, transform/system_instructions, batch]
+      processors: [transform/reasoning_tokens, transform/request_params, transform/response_model, transform/system_instructions, transform/drop_duplicate_llm_attrs, batch]
       exporters: [otlp_http/dynatrace]
-    # Second branch of the same spans: normalize, keep only LLM spans, and feed
+    # Second branch of the same spans: keep only LLM spans, and feed
     # the metric connectors. Kept separate from the export pipeline so the filter
     # here never drops spans from Distributed Tracing.
     traces/genai_metrics:
       receivers: [otlp]
-      processors: [transform/pre_normalize, gen_ai_normalizer, transform/response_model, filter/genai_only, batch]
+      processors: [transform/request_params, transform/response_model, filter/genai_only, batch]
       exporters: [span_metrics, signal_to_metrics]
     metrics:
       receivers: [otlp, span_metrics, signal_to_metrics]
