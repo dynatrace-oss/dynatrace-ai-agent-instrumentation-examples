@@ -99,26 +99,32 @@ Environment variables take precedence over user settings. Managed telemetry over
 
 ## Enterprise-managed configuration
 
-Admins can centrally govern the exporter through the `telemetry` block in Copilot managed settings. Delivery options include native MDM, server-managed GitHub organization/enterprise settings, and file-based `managed-settings.json`.
+Admins can centrally govern the exporter through the `telemetry` block in Copilot managed settings. Delivery options include native MDM, server-managed GitHub organization/enterprise settings, and file-based `managed-settings.json` (on macOS: `/Library/Application Support/GitHubCopilot/managed-settings.json`).
+
+> [!IMPORTANT]
+> **An OpenTelemetry Collector is required for metrics on this path.** Managed telemetry is exported by the Copilot runtime, which sends metrics with **cumulative** temporality. Dynatrace [only accepts delta](https://docs.dynatrace.com/docs/ingest-from/opentelemetry/otlp-api#api-limitations), and the `telemetry` block has no temporality setting. Pointed directly at Dynatrace, spans and logs arrive but metrics are rejected.
+
+Point `endpoint` at a Collector instead of Dynatrace:
 
 ```json
 {
   "telemetry": {
     "enabled": true,
-    "endpoint": "https://<environment-id>.live.dynatrace.com/api/v2/otlp",
+    "endpoint": "http://<collector-host>:4318",
     "protocol": "http/protobuf",
     "captureContent": false,
     "serviceName": "copilot-chat",
     "resourceAttributes": {
       "service.namespace": "developer-tools",
       "deployment.environment.name": "development"
-    },
-    "headers": {
-      "Authorization": "Api-Token <inject-with-approved-secret-management>"
     }
   }
 }
 ```
+
+The Collector converts metrics to delta with the `cumulativetodelta` processor and holds the Dynatrace API token, so the token is not distributed to developer machines. The [`collector.yaml`](../github-copilot-sdk/collector.yaml) in the Copilot SDK example is a working starting point.
+
+The runtime's metrics are `gen_ai.client.operation.duration`, `gen_ai.client.operation.exception`, `gen_ai.invoke_agent.*`, and `github.copilot.*`. It does not emit `gen_ai.client.token.usage`; that metric comes from the Copilot Chat extension's own exporter (`github.copilot.chat.otel.*` settings, see [Optional user settings](#optional-user-settings)). Token counts are still available on spans as `gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens`.
 
 Managed values override corresponding environment and user values. Reload VS Code after a managed telemetry value changes because the agent host resolves its configuration when it starts.
 
@@ -158,6 +164,7 @@ Enabling it can export prompts, responses, source code, system instructions, too
 5. Terminal Copilot CLI sessions can appear as independent root traces under service `github-copilot`.
 6. Managed authentication headers are not forwarded to those separate terminal processes.
 7. If you configure a signal-specific traces endpoint rather than the generic base endpoint, include the full `/v1/traces` path and validate delivery.
+8. Managed telemetry exports cumulative metrics, which Dynatrace rejects. Route it through a Collector with `cumulativetodelta` (see [Enterprise-managed configuration](#enterprise-managed-configuration)).
 
 ## Validate the integration
 
@@ -173,7 +180,7 @@ Enabling it can export prompts, responses, source code, system instructions, too
 10. Confirm model calls and agent topology appear in the Dynatrace AI Observability app.
 11. Validate metrics independently; successful traces do not prove successful metrics.
 
-If telemetry is missing, inspect the Copilot Chat OTel logs, verify `http/protobuf`, check the base URL, confirm the token scopes, and make sure VS Code was launched with the intended environment.
+If telemetry is missing, inspect the Copilot Chat OTel logs, verify `http/protobuf`, check the base URL, confirm the token scopes, and make sure VS Code was launched with the intended environment. If spans arrive but metrics do not, check metric temporality: Dynatrace rejects cumulative metrics.
 
 ## Version note
 
