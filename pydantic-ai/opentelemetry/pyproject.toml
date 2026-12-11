@@ -7,7 +7,7 @@ dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.30.0",
     "python-dotenv",
-    "boto3==1.44.22",
+    "boto3==1.44.23",
     "openai==3.66.0",
     "opentelemetry-sdk",
     "opentelemetry-exporter-otlp-proto-http",
