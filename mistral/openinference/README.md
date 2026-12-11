@@ -95,8 +95,8 @@ The collector needs your Dynatrace credentials because **it is the component tha
 The traces pipeline runs three processors (see [`otel-collector-config.yaml`](otel-collector-config.yaml)):
 
 1. **`transform/reasoning_tokens`** maps `llm.token_count.completion_details.reasoning` to `gen_ai.usage.reasoning.output_tokens`, which `OPENINFERENCE_ENABLE_GENAI_SEMCONV` does not map.
-2. **`transform/drop_duplicate_llm_attrs`** deletes `llm.*` attributes (model name, provider, token counts, finish reason, indexed messages) only when their `gen_ai.*` counterpart is set, so exported spans keep just the GenAI semconv attributes. `llm.*` attributes with no `gen_ai.*` equivalent (e.g. `llm.invocation_parameters`, `llm.token_count.total`) are kept.
-3. **`transform/response_model`** mirrors `gen_ai.request.model` to `gen_ai.response.model` when the instrumentor has not set one; the AI Observability app requires it.
+2. **`transform/response_model`** mirrors `gen_ai.request.model` to `gen_ai.response.model` when unset; the AI Observability app requires it.
+3. **`transform/drop_duplicate_llm_attrs`** deletes `llm.*` attributes (model name, provider, token counts including cache and reasoning, finish reason, indexed messages and tools) only when their `gen_ai.*` counterpart is set, so exported spans keep just the GenAI semconv attributes. `llm.*` attributes with no `gen_ai.*` equivalent (e.g. `llm.invocation_parameters`, `llm.cost.*`, `llm.token_count.total`) are kept.
 
 ### Step 1 -- Start the collector and run the app
 
