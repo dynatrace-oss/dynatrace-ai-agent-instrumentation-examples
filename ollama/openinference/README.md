@@ -95,12 +95,13 @@ This example pins the collector to `ghcr.io/dynatrace/dynatrace-bindplane-otel-c
 
 The app knows only about `http://localhost:4318` -- it sends spans to the collector, and the collector authenticates with Dynatrace using `DT_ENDPOINT` and `DT_API_TOKEN`.
 
-The export pipeline runs four transform processors (see [`otel-collector-config.yaml`](otel-collector-config.yaml)):
+The export pipeline runs five transform processors (see [`otel-collector-config.yaml`](otel-collector-config.yaml)):
 
 1. **`transform/reasoning_tokens`** maps `llm.token_count.completion_details.reasoning` to `gen_ai.usage.reasoning.output_tokens`, which the native `gen_ai.*` emission does not cover.
 2. **`transform/request_params`** fills `gen_ai.request.temperature`/`max_tokens`/`top_p` from the `options` object nested inside `llm.invocation_parameters` (`temperature`/`num_predict`/`top_p`) when the instrumentor did not set them -- see [Attribute mapping reference](#attribute-mapping-reference) for why Ollama needs this extra nesting level.
 3. **`transform/response_model`** mirrors `gen_ai.request.model` to `gen_ai.response.model`, which the AI Observability app requires and OpenInference has no separate field for.
 4. **`transform/system_instructions`** copies the system prompt from the leading `role=system` entry of `gen_ai.input.messages` to `gen_ai.system_instructions`.
+5. **`transform/drop_duplicate_llm`** removes the raw `llm.*` attributes (token counts, model, provider, finish reason, messages, invocation parameters) once their `gen_ai.*` counterpart is set. `llm.*` keys with no `gen_ai.*` equivalent, such as `llm.token_count.total`, are kept.
 
 ### Run it
 
@@ -136,7 +137,7 @@ make stop   # stop and remove the collector container
 
 ## Attribute mapping reference
 
-`OPENINFERENCE_ENABLE_GENAI_SEMCONV=true` makes `OllamaInstrumentor` set the `gen_ai.*` attributes on the span itself (alongside the existing `llm.*`/`openinference.*` ones), including `gen_ai.request.model`, `gen_ai.provider.name` (`ollama`), `gen_ai.usage.input_tokens`/`.output_tokens`, `gen_ai.response.finish_reasons`, and the full `gen_ai.input.messages`/`gen_ai.output.messages` history. The collector only adds the following:
+`OPENINFERENCE_ENABLE_GENAI_SEMCONV=true` makes `OllamaInstrumentor` set the `gen_ai.*` attributes on the span itself (alongside the existing `llm.*`/`openinference.*` ones, which the collector then de-duplicates), including `gen_ai.request.model`, `gen_ai.provider.name` (`ollama`), `gen_ai.usage.input_tokens`/`.output_tokens`, `gen_ai.response.finish_reasons`, and the full `gen_ai.input.messages`/`gen_ai.output.messages` history. The collector only adds the following:
 
 | Source | Dynatrace target |
 |---|---|
