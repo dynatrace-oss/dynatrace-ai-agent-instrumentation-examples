@@ -1,7 +1,7 @@
 # Mistral + OpenInference + Dynatrace AI Observability
 
 Generate a haiku with Mistral, send the OpenTelemetry trace to Dynatrace, and see it in the **AI Observability** app.
-OpenInference uses its own semantic conventions (`llm.model_name`, `llm.token_count.*`, etc.) This example normalizes them into the Dynatrace `gen_ai.*` format with the Bindplane collector's `genainormalizer` processor.
+OpenInference normally uses its own semantic conventions (`llm.model_name`, `llm.token_count.*`, etc.), but this example sets `OPENINFERENCE_ENABLE_GENAI_SEMCONV=true` so `MistralAIInstrumentor` emits Dynatrace `gen_ai.*` attributes directly on the span. The Bindplane collector is still used, but only to derive metrics and fill a few gaps.
 
 ---
 
@@ -22,8 +22,8 @@ OpenInference uses its own semantic conventions (`llm.model_name`, `llm.token_co
 ## What you'll build
 
 - Calls Mistral to generate a haiku using the `openinference-instrumentation-mistralai` instrumentation library.
-- Produces OpenTelemetry traces with OpenInference semantic conventions.
-- Normalizes OpenInference attributes to Dynatrace `gen_ai.*` format with the Bindplane collector's `genainormalizer` processor.
+- Sets `OPENINFERENCE_ENABLE_GENAI_SEMCONV=true` (in `app.py`) so the instrumentor emits `gen_ai.*` attributes natively, alongside the existing OpenInference ones.
+- Produces OpenTelemetry traces already carrying Dynatrace `gen_ai.*` semantic conventions -- no attribute normalization step.
 - Shows the trace in the Dynatrace AI Observability app with model, token usage, and message content.
 
 Mistral is already demoed via [OneAgent](../oneagent/) auto-instrumentation; this example closes the OpenInference gap for Mistral (see the coverage research in `work/spikes/AI-431-openllmetry-openinference-coverage.md` in the `ai-observability-workspace` repo).
@@ -80,22 +80,23 @@ make install
 
 ## Run with the Bindplane collector
 
-The [Dynatrace Bindplane Distribution of OpenTelemetry Collector (DBDOT)](https://github.com/Dynatrace/dynatrace-bindplane-otel-collector) intercepts spans and normalizes OpenInference attributes to `gen_ai.*` with its built-in `genainormalizer` processor before forwarding to Dynatrace. No Dynatrace configuration needed.
+The [Dynatrace Bindplane Distribution of OpenTelemetry Collector (DBDOT)](https://github.com/Dynatrace/dynatrace-bindplane-otel-collector) receives spans that already carry `gen_ai.*` attributes, derives the duration and token-usage metrics from them, and forwards everything to Dynatrace. No Dynatrace configuration needed.
 
-> Why not the [Dynatrace Distribution of the OpenTelemetry Collector](https://docs.dynatrace.com/docs/extend-dynatrace/opentelemetry/collector)? Its manifest does include `genainormalizerprocessor`, but it does not ship a `signal_to_metrics`-equivalent connector, so the token-usage metric (`gen_ai.client.token.usage`) couldn't be derived. That is the same gap that led `openai/openinference`, `aws-bedrock/openinference`, and `langgraph/openinference` to pin the Bindplane collector instead.
+> Why not the [Dynatrace Distribution of the OpenTelemetry Collector](https://docs.dynatrace.com/docs/extend-dynatrace/opentelemetry/collector)? It does not ship a `signal_to_metrics`-equivalent connector, so the token-usage metric (`gen_ai.client.token.usage`) couldn't be derived. That is the same gap that led `openai/openinference`, `aws-bedrock/openinference`, and `langgraph/openinference` to pin the Bindplane collector instead.
 
 ```
-App  ->  Bindplane collector (genainormalizer + transform)  ->  Dynatrace Grail
+App  ->  Bindplane collector (metrics + transform)  ->  Dynatrace Grail
 ```
 
-This example pins the collector to `ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.1.2`, matching the version pinned by the [`openai/openinference`](../../openai/openinference/) example. The pin means a future version bump surfaces normalization changes in the e2e test.
+This example pins the collector to `ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.1.2`, matching the version pinned by the [`openai/openinference`](../../openai/openinference/) example. The pin means a future version bump surfaces collector changes in the e2e test.
 
 The collector needs your Dynatrace credentials because **it is the component that forwards spans to Dynatrace**. The app itself only knows about `http://localhost:4318` -- it sends spans to the collector, and the collector authenticates with Dynatrace using `DT_ENDPOINT` and `DT_API_TOKEN`.
 
-The pipeline runs two processors (see [`otel-collector-config.yaml`](otel-collector-config.yaml)):
+The traces pipeline runs three processors (see [`otel-collector-config.yaml`](otel-collector-config.yaml)):
 
-1. **`genainormalizer`** (source `openinference`, `remove_originals: true`) maps OpenInference attributes to `gen_ai.*` and reconstructs the flattened `llm.input_messages.N.*` / `llm.output_messages.N.*` attributes into `gen_ai.input.messages` and `gen_ai.output.messages` JSON. `remove_originals` drops the raw `llm.*` attributes so exported spans carry only `gen_ai.*` fields.
-2. **`transform/response_model`** mirrors `gen_ai.request.model` to `gen_ai.response.model`, which the AI Observability app requires and OpenInference has no separate field for.
+1. **`transform/reasoning_tokens`** maps `llm.token_count.completion_details.reasoning` to `gen_ai.usage.reasoning.output_tokens`, which `OPENINFERENCE_ENABLE_GENAI_SEMCONV` does not map.
+2. **`transform/response_model`** mirrors `gen_ai.request.model` to `gen_ai.response.model` when unset; the AI Observability app requires it.
+3. **`transform/drop_duplicate_llm_attrs`** deletes `llm.*` attributes (model name, provider, token counts including cache and reasoning, finish reason, indexed messages and tools) only when their `gen_ai.*` counterpart is set, so exported spans keep just the GenAI semconv attributes. `llm.*` attributes with no `gen_ai.*` equivalent (e.g. `llm.invocation_parameters`, `llm.cost.*`, `llm.token_count.total`) are kept.
 
 ### Step 1 -- Start the collector and run the app
 
@@ -135,7 +136,7 @@ The DBDOT image reads its config from `/etc/otel/config.yaml` by default in stan
 
 What happens:
 - The collector listens on port `4318` for incoming OTLP/HTTP spans from the app.
-- The `genainormalizer` processor maps OpenInference attributes to `gen_ai.*` and reconstructs the message history.
+- The transform processors fill in reasoning tokens and the response model.
 - The processed spans are forwarded to `$DT_ENDPOINT/api/v2/otlp` authenticated with the API token.
 
 If you started the collector manually, run the app once against it:
@@ -169,25 +170,14 @@ docker stop bindplane-otel-collector && docker rm bindplane-otel-collector
 
 ## Attribute mapping reference
 
-The collector's `genainormalizer` (source `openinference`) applies these translations and reconstructs the full conversation from indexed per-message attributes. This mirrors the mapping documented in the `openinference-to-genai` skill.
+There is no mapping table here: `OPENINFERENCE_ENABLE_GENAI_SEMCONV=true` makes `MistralAIInstrumentor` set the `gen_ai.*` attributes on the span itself (alongside the existing `llm.*`/`openinference.*` ones), including the request model, `gen_ai.provider.name`, token usage, request parameters, finish reasons and the `gen_ai.input.messages` / `gen_ai.output.messages` history. The collector passes them through unmodified, apart from:
 
 | OpenInference source | Dynatrace target |
 |---|---|
-| `llm.token_count.prompt` | `gen_ai.usage.input_tokens` |
-| `llm.token_count.completion` | `gen_ai.usage.output_tokens` |
-| `llm.model_name` | `gen_ai.request.model` |
-| `llm.provider` / `llm.system` | `gen_ai.provider.name` (both set to `mistralai` by `MistralAIInstrumentor`) |
-| `llm.finish_reason` | `gen_ai.response.finish_reasons` (scalar -> `[value]` slice) |
-| `llm.invocation_parameters` (JSON: `.temperature`, `.max_tokens`, `.top_p`) | `gen_ai.request.temperature` / `.max_tokens` / `.top_p` |
-| `agent.name` | `gen_ai.agent.name` |
-| `tool.name` / `tool.description` | `gen_ai.tool.name` / `gen_ai.tool.description` |
-| `openinference.span.kind` | `gen_ai.operation.name` (`LLM` -> `chat`) |
-| `llm.input_messages.N.*` / `llm.output_messages.N.*` | `gen_ai.input.messages` / `gen_ai.output.messages` |
-| _(collector transform)_ | `gen_ai.response.model` (mirrored from `gen_ai.request.model`) |
+| `llm.token_count.completion_details.reasoning` | `gen_ai.usage.reasoning.output_tokens` (collector transform) |
+| _(collector transform)_ | `gen_ai.response.model` (mirrored from `gen_ai.request.model` if unset) |
 
 `session.id` and `user.id` already match the OTel standard and pass through unchanged.
-
-> **Note on request parameters:** `MistralAIInstrumentor` (like `GroqInstrumentor`) never emits discrete `llm.temperature` / `llm.max_tokens` / `llm.top_p` span attributes -- only a single `llm.invocation_parameters` JSON string serializing every `chat.complete()` kwarg, including ones the caller never set (those come through as `""`, not an absent key -- e.g. this demo doesn't pass `top_p`, and it still shows up in the blob as `"top_p": ""`). The collector parses it with OTTL's `ParseJSON` (see `transform/pre_normalize` in [`otel-collector-config.yaml`](otel-collector-config.yaml), which extracts `temperature` only). A naive `fieldsRename` from the flat attribute names -- the pattern this section's table implies and that some sibling OpenInference examples in this repo still use -- never matches anything, since those flat attributes don't exist.
 
 ---
 
@@ -200,20 +190,15 @@ OpenInference is span-only by design (its instrumentors emit no metric instrumen
 | `gen_ai.client.operation.duration` (s) | `span_metrics` connector, on LLM spans |
 | `gen_ai.client.token.usage` (`gen_ai.token.type` = `input`/`output`) | `signal_to_metrics` connector, two sum defs |
 
-It reads the normalized `gen_ai.usage.input_tokens` / `gen_ai.usage.output_tokens` (mapped from OpenInference's `llm.token_count.*`). Both metrics use delta temporality -- Dynatrace rejects cumulative.
+It reads `gen_ai.usage.input_tokens` / `gen_ai.usage.output_tokens` directly off the span, where the instrumentor sets them natively. Both metrics use delta temporality -- Dynatrace rejects cumulative.
 
 ---
 
 ## Known gaps & limitations
 
-### Attributes genainormalizer does not yet map
+### `OPENINFERENCE_ENABLE_GENAI_SEMCONV` support is package-version-dependent
 
-The `genainormalizer` `openinference` source does not set the following attributes. They are optional for the AI Observability app, and are candidates for upstream contribution to the processor:
-
-- `gen_ai.request.max_tokens` / `gen_ai.request.top_p` (only `temperature` is extracted by `transform/pre_normalize`)
-- `gen_ai.response.finish_reasons`
-
-To close these locally, add statements to the `transform` processor in [`otel-collector-config.yaml`](otel-collector-config.yaml).
+This example pins `openinference-instrumentation-mistralai>=2.1.0` in [`pyproject.toml`](pyproject.toml). The env var is read by the shared `openinference-instrumentation` core, but it has not been verified against every historical version of the mistralai package. If spans come out without `gen_ai.*` attributes, check the installed package versions before assuming the pipeline is broken.
 
 Prompt caching (`gen_ai.prompt_caching` / `gen_ai.cache.type`) is not applicable here -- the Mistral API does not document prompt caching support today.
 
@@ -235,8 +220,8 @@ Prompt caching (`gen_ai.prompt_caching` / `gen_ai.cache.type`) is not applicable
 - Confirm Docker is running and port `4318` is free: `lsof -i :4318`.
 
 **Spans visible in Distributed Tracing but not in AI Observability:**
-- AI Observability requires `gen_ai.provider.name` (or `gen_ai.system`) to be set on the span -- `genainormalizer` sets `gen_ai.provider.name` from `llm.provider`, which `MistralAIInstrumentor` always sets to `mistralai`.
-- Confirm the `genainormalizer` processor ran -- the raw `llm.*` attributes should be gone and `gen_ai.*` attributes present in the collector debug output (`make logs`).
+- AI Observability requires `gen_ai.provider.name` (or `gen_ai.system`) to be set on the span -- `MistralAIInstrumentor` sets it natively when `OPENINFERENCE_ENABLE_GENAI_SEMCONV=true`.
+- Confirm `gen_ai.*` attributes are present in the collector debug output (`make logs`). If not, check that the installed `openinference-instrumentation` / `openinference-instrumentation-mistralai` versions support the flag.
 
 **Port conflict:**
 - Ensure nothing else is listening on `4318`: `lsof -i :4318`.

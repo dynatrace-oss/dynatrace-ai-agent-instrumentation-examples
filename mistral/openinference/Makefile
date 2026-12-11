@@ -13,8 +13,8 @@ APP_IMAGE           ?=
 BUILD_PLATFORM      ?= linux/amd64
 
 # Dynatrace Bindplane Distribution of OpenTelemetry Collector (DBDOT). Bundles the
-# genainormalizer processor + signal_to_metrics connector used below. Pinned
-# so a version bump surfaces normalization regressions in the e2e test.
+# signal_to_metrics connector used below. Pinned so a version bump surfaces
+# regressions in the e2e test.
 override COLLECTOR_IMAGE     := ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.5.1
 override COLLECTOR_CONTAINER := bindplane-otel-collector
 
@@ -27,9 +27,10 @@ install: ## Install Python dependencies
 	uv sync
 
 # ---------------------------------------------------------------------------
-# run: Bindplane collector normalizes OpenInference -> gen_ai.* locally
+# run: Bindplane collector derives gen_ai.* metrics locally (spans are already
+# gen_ai.* natively, via OPENINFERENCE_ENABLE_GENAI_SEMCONV=true in app.py)
 # ---------------------------------------------------------------------------
-run: ## Start Bindplane collector (genainormalizer) + app
+run: ## Start Bindplane collector (metrics only) + app
 	@$(MAKE) _collector CONFIG=otel-collector-config.yaml
 	@echo "Waiting for collector port to be ready..."
 	@sleep 3
