@@ -212,14 +212,14 @@ Audit trail data arrives as **bizevents** (not spans). The gate is `event.type =
 |---|---|---|---|
 | `gen_ai.model` | AR-048 | optional | audit_trail — bigevent field; groups audit events by model. Distinct from span attributes AR-004/AR-005. |
 
-### Observed But Untracked (AR-067..AR-088)
+### Observed But Untracked (AR-067..AR-088, AR-092)
 
-Attributes and metrics that demos emit but no view uses yet. All optional and outside every audit profile, so absence never fails an audit. The span audit also lists any other `gen_ai.*` span attribute it sees that is not in this baseline, under **Untracked GenAI Attributes** in each report.
+Attributes and metrics that demos emit but no view uses yet. All optional, so absence never fails an audit. Only AR-067, AR-069 and AR-092 (cache and reasoning tokens) are in an audit profile (generic); the rest are in none. The span audit also lists any other `gen_ai.*` span attribute it sees that is not in this baseline, under **Untracked GenAI Attributes** in each report.
 
 | Attribute | Rule ID | Required Level | Used By Visuals |
 |---|---|---|---|
 | `gen_ai.usage.cache_read.input_tokens` | AR-067 | optional | _(no view yet)_ |
-| `gen_ai.usage.cache_creation.input_tokens` | AR-068 | optional | _(no view yet)_ |
+| `gen_ai.usage.cache_creation.input_tokens` | AR-068 | optional | _(no view yet)_ (legacy name of AR-092) |
 | `gen_ai.usage.reasoning.output_tokens` | AR-069 | optional | _(no view yet)_ |
 | `gen_ai.tool.definitions` | AR-070 | optional | _(no view yet)_ |
 | `gen_ai.request.stop_sequences` | AR-071 | optional | _(no view yet)_ |
@@ -240,6 +240,7 @@ Attributes and metrics that demos emit but no view uses yet. All optional and ou
 | `gen_ai.client.inference.usage.reasoning.output_tokens` | AR-086 | optional | _(no view yet)_ |
 | `gen_ai.bedrock.guardrail.coverage` | AR-087 | optional | _(no view yet)_ |
 | `gen_ai.bedrock.guardrail.latency` | AR-088 | optional | _(no view yet)_ |
+| `gen_ai.usage.cache_write.input_tokens` | AR-092 | optional | _(no view yet)_ |
 
 ### Non-SDK Fields (ignore for pass/fail)
 

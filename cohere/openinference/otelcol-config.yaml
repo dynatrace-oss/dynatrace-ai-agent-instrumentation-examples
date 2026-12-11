@@ -7,6 +7,38 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
+  # OPENINFERENCE_ENABLE_GENAI_SEMCONV does not map reasoning tokens, so map them
+  # from the OpenInference attribute. Keep first in the traces pipeline: later
+  # processors may drop the llm.* source.
+  transform/reasoning_tokens:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["gen_ai.usage.reasoning.output_tokens"], attributes["llm.token_count.completion_details.reasoning"]) where attributes["llm.token_count.completion_details.reasoning"] != nil and attributes["gen_ai.usage.reasoning.output_tokens"] == nil
+
+  # Drop OpenInference llm.* attributes whose gen_ai.* counterpart is set, so spans
+  # keep only the GenAI semantic conventions. llm.* attributes without a
+  # counterpart (e.g. llm.invocation_parameters, llm.cost.*) are kept. Keep after
+  # every processor that reads llm.*.
+  transform/drop_duplicate_llm_attrs:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - delete_key(attributes, "llm.token_count.prompt") where attributes["gen_ai.usage.input_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.completion") where attributes["gen_ai.usage.output_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.prompt_details.cache_read") where attributes["gen_ai.usage.cache_read.input_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.prompt_details.cache_write") where attributes["gen_ai.usage.cache_write.input_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.completion_details.reasoning") where attributes["gen_ai.usage.reasoning.output_tokens"] != nil
+          - delete_key(attributes, "llm.model_name") where attributes["gen_ai.request.model"] != nil
+          - delete_key(attributes, "llm.provider") where attributes["gen_ai.provider.name"] != nil
+          - delete_key(attributes, "llm.system") where attributes["gen_ai.provider.name"] != nil
+          - delete_key(attributes, "llm.finish_reason") where attributes["gen_ai.response.finish_reasons"] != nil
+          - delete_matching_keys(attributes, "^llm\\.input_messages\\..*") where attributes["gen_ai.input.messages"] != nil
+          - delete_matching_keys(attributes, "^llm\\.output_messages\\..*") where attributes["gen_ai.output.messages"] != nil
+          - delete_matching_keys(attributes, "^llm\\.tools\\..*") where attributes["gen_ai.tool.definitions"] != nil
+
   # OPENINFERENCE_ENABLE_GENAI_SEMCONV=true (set in main.py) makes
   # CohereInstrumentor emit gen_ai.* attributes natively, so no attribute
   # normalization runs here.
@@ -86,7 +118,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [batch]
+      processors: [transform/reasoning_tokens, transform/drop_duplicate_llm_attrs, batch]
       exporters: [otlp_http/dynatrace]
     traces/genai_metrics:
       receivers: [otlp]
