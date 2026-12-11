@@ -114,7 +114,12 @@ make stop
 - `gen_ai.input.messages` / `gen_ai.output.messages`
 - `gen_ai.conversation.id` (from the session set in `app.js`)
 
-The original OpenInference attributes stay on the span; the collector drops the `llm.*` ones that have a `gen_ai.*` counterpart.
+The collector also:
+
+- Copies the system prompt into `gen_ai.system_instructions`.
+- Copies `gen_ai.request.model` into `gen_ai.response.model` when the response didn't report a model.
+- Renames the JS core's `gen_ai.usage.cache_creation.input_tokens` to `gen_ai.usage.cache_write.input_tokens`.
+- Drops the `llm.*` attributes that have a `gen_ai.*` counterpart.
 
 ---
 
