@@ -92,10 +92,11 @@ This example pins the collector to `ghcr.io/dynatrace/dynatrace-bindplane-otel-c
 
 The collector needs your Dynatrace credentials because **it is the component that forwards spans to Dynatrace**. The app itself only knows about `http://localhost:4318` -- it sends spans to the collector, and the collector authenticates with Dynatrace using `DT_ENDPOINT` and `DT_API_TOKEN`.
 
-The traces pipeline runs two processors (see [`otel-collector-config.yaml`](otel-collector-config.yaml)):
+The traces pipeline runs three processors (see [`otel-collector-config.yaml`](otel-collector-config.yaml)):
 
 1. **`transform/reasoning_tokens`** maps `llm.token_count.completion_details.reasoning` to `gen_ai.usage.reasoning.output_tokens`, which `OPENINFERENCE_ENABLE_GENAI_SEMCONV` does not map.
-2. **`transform/response_model`** mirrors `gen_ai.request.model` to `gen_ai.response.model` when the instrumentor has not set one; the AI Observability app requires it.
+2. **`transform/drop_duplicate_llm_attrs`** deletes `llm.*` attributes (model name, provider, token counts, finish reason, indexed messages) only when their `gen_ai.*` counterpart is set, so exported spans keep just the GenAI semconv attributes. `llm.*` attributes with no `gen_ai.*` equivalent (e.g. `llm.invocation_parameters`, `llm.token_count.total`) are kept.
+3. **`transform/response_model`** mirrors `gen_ai.request.model` to `gen_ai.response.model` when the instrumentor has not set one; the AI Observability app requires it.
 
 ### Step 1 -- Start the collector and run the app
 
