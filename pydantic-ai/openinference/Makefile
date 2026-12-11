@@ -1,0 +1,90 @@
+SHELL               := /bin/bash
+
+# ---------------------------------------------------------------------------
+# Configuration - set in .env (KEY=value format, no export, no quotes)
+# ---------------------------------------------------------------------------
+-include .env
+export
+
+DT_ENDPOINT         ?= https://your-tenant.live.dynatrace.com
+DT_API_TOKEN        ?= dt0c01.*****
+
+# Dynatrace Bindplane Distribution of OpenTelemetry Collector (DBDOT). Same pin as anthropic/openinference:
+# tracks OTel contrib v0.162.0 and bundles the signal_to_metrics
+# connector. Pinned so a version bump surfaces telemetry regressions in the e2e test.
+override COLLECTOR_IMAGE     := ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.5.1
+override COLLECTOR_CONTAINER := bindplane-otel-collector-pydantic-ai-oi
+
+.PHONY: run build push request stop logs install help
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+
+install: ## Install Python dependencies
+	uv sync
+
+# ---------------------------------------------------------------------------
+# run: Bindplane collector derives metrics from native gen_ai.* span attributes
+# ---------------------------------------------------------------------------
+run: ## Start Bindplane collector for metrics + app
+	@$(MAKE) _collector CONFIG=otel-collector-config.yaml
+	@echo "Waiting for collector port to be ready..."
+	@sleep 3
+	@until curl -s -o /dev/null -w '' http://localhost:4318/v1/traces -X POST -H "Content-Type: application/json" -d '{}' 2>/dev/null; do \
+      echo "  waiting..."; sleep 1; \
+    done
+	@echo "Collector port is responding"
+	@OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
+	  OTEL_EXPORTER_OTLP_HEADERS="" \
+	  uv run python3 app.py
+
+# ---------------------------------------------------------------------------
+# Internal targets
+# ---------------------------------------------------------------------------
+_collector:
+	@if docker ps --filter name=$(COLLECTOR_CONTAINER) --filter status=running -q | grep -q .; then \
+	  echo "Collector already running - stopping it first..."; \
+	  docker stop $(COLLECTOR_CONTAINER) && docker rm $(COLLECTOR_CONTAINER); \
+	fi; \
+	echo "Starting collector ($(CONFIG)) -> $(DT_ENDPOINT)" && \
+	docker run -d \
+	  --name $(COLLECTOR_CONTAINER) \
+	  -p 4318:4318 \
+	  -v $$(pwd)/$(CONFIG):/etc/otel/config.yaml:ro \
+	  -e DT_ENDPOINT=$(DT_ENDPOINT) \
+	  -e DT_API_TOKEN=$(DT_API_TOKEN) \
+	  $(COLLECTOR_IMAGE) || \
+	  { echo "ERROR: docker run failed"; exit 1; }; \
+	(docker logs -f $(COLLECTOR_CONTAINER) > collector.log 2>&1 &); \
+	echo "Collector logs -> collector.log"; \
+	for i in $$(seq 1 15); do \
+	  if docker ps --filter name=$(COLLECTOR_CONTAINER) --filter status=running -q | grep -q .; then \
+	    echo "Collector is up"; exit 0; \
+	  fi; \
+	  STATUS=$$(docker inspect -f '{{.State.Status}}' $(COLLECTOR_CONTAINER) 2>/dev/null); \
+	  if [ "$$STATUS" = "exited" ]; then \
+	    echo "ERROR: collector crashed - logs:"; docker logs $(COLLECTOR_CONTAINER); exit 1; \
+	  fi; \
+	  echo "  ... ($$i/15)"; sleep 2; \
+	done; \
+	echo "ERROR: collector did not become ready"; docker logs $(COLLECTOR_CONTAINER); exit 1
+
+build: ## Not applicable: no container defined for this demo
+	@echo "build: no Dockerfile for this demo"
+
+push: ## Not applicable: no container defined for this demo
+	@echo "push: no Dockerfile for this demo"
+
+request: ## Run the agent once through the running collector
+	@OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
+	  OTEL_EXPORTER_OTLP_HEADERS="" \
+	  uv run python3 app.py
+
+# ---------------------------------------------------------------------------
+# Utility
+# ---------------------------------------------------------------------------
+stop: ## Stop and remove the OTel collector container
+	docker stop $(COLLECTOR_CONTAINER) && docker rm $(COLLECTOR_CONTAINER)
+
+logs: ## Tail collector logs
+	@touch collector.log && tail -F collector.log
