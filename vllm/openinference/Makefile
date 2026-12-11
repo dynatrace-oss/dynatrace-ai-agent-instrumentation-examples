@@ -8,7 +8,7 @@ MODEL            ?= Qwen/Qwen2.5-0.5B-Instruct
 VLLM_IMAGE       ?= vllm/vllm-openai-cpu:v0.35.0
 VLLM_CONTAINER   ?= vllm-otel
 # Collector that derives gen_ai.client.* metrics from the client spans (OpenInference is span-only)
-COLLECTOR_IMAGE     ?= ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.3.1
+COLLECTOR_IMAGE     ?= ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.5.1
 COLLECTOR_CONTAINER ?= vllm-otel-collector
 COLLECTOR_PORT      ?= 4318
 # off | traced | detailed | dt (export vLLM spans to Dynatrace)
