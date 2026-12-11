@@ -15,6 +15,35 @@ processors:
         statements:
           - set(attributes["gen_ai.usage.reasoning.output_tokens"], attributes["llm.token_count.completion_details.reasoning"]) where attributes["llm.token_count.completion_details.reasoning"] != nil and attributes["gen_ai.usage.reasoning.output_tokens"] == nil
 
+  # The JS core writes cache writes under the old name
+  # gen_ai.usage.cache_creation.input_tokens; copy it to the current semconv name.
+  transform/cache_write_tokens:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["gen_ai.usage.cache_write.input_tokens"], attributes["gen_ai.usage.cache_creation.input_tokens"]) where attributes["gen_ai.usage.cache_creation.input_tokens"] != nil and attributes["gen_ai.usage.cache_write.input_tokens"] == nil
+          - delete_key(attributes, "gen_ai.usage.cache_creation.input_tokens") where attributes["gen_ai.usage.cache_write.input_tokens"] != nil
+
+  # AI Observability requires gen_ai.response.model; copy the request model when
+  # the streamed response did not report one.
+  transform/response_model:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["gen_ai.response.model"], attributes["gen_ai.request.model"]) where attributes["gen_ai.request.model"] != nil and attributes["gen_ai.response.model"] == nil
+
+  # OpenInference keeps the system prompt inside gen_ai.input.messages; lift it
+  # into gen_ai.system_instructions.
+  transform/system_instructions:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(cache["input_messages"], ParseJSON(attributes["gen_ai.input.messages"])) where attributes["gen_ai.input.messages"] != nil and attributes["gen_ai.system_instructions"] == nil
+          - set(attributes["gen_ai.system_instructions"], String(cache["input_messages"][0]["parts"])) where cache["input_messages"] != nil and cache["input_messages"][0]["role"] == "system"
+
   # Drop OpenInference llm.* attributes whose gen_ai.* counterpart is set, so spans
   # keep only the GenAI semantic conventions. llm.* attributes without a
   # counterpart (e.g. llm.invocation_parameters, llm.cost.*) are kept. Keep after
@@ -30,6 +59,8 @@ processors:
           - delete_key(attributes, "llm.token_count.prompt_details.cache_write") where attributes["gen_ai.usage.cache_write.input_tokens"] != nil
           - delete_key(attributes, "llm.token_count.completion_details.reasoning") where attributes["gen_ai.usage.reasoning.output_tokens"] != nil
           - delete_key(attributes, "llm.model_name") where attributes["gen_ai.request.model"] != nil
+          - delete_key(attributes, "llm.request.model_name") where attributes["gen_ai.request.model"] != nil
+          - delete_key(attributes, "llm.response.model_name") where attributes["gen_ai.response.model"] != nil
           - delete_key(attributes, "llm.provider") where attributes["gen_ai.provider.name"] != nil
           - delete_key(attributes, "llm.system") where attributes["gen_ai.provider.name"] != nil
           - delete_key(attributes, "llm.finish_reason") where attributes["gen_ai.response.finish_reasons"] != nil
@@ -56,6 +87,10 @@ processors:
     traces:
       span:
         - attributes["gen_ai.request.model"] == nil
+
+  batch:
+    send_batch_size: 512
+    timeout: 5s
 
 connectors:
   # Derive gen_ai.client.operation.duration from span durations.
@@ -119,11 +154,11 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [transform/reasoning_tokens, transform/output_prompt_results, transform/drop_duplicate_llm_attrs]
+      processors: [transform/reasoning_tokens, transform/cache_write_tokens, transform/response_model, transform/system_instructions, transform/output_prompt_results, transform/drop_duplicate_llm_attrs, batch]
       exporters: [debug, otlp_http/dynatrace]
     traces/genai_metrics:
       receivers: [otlp]
-      processors: [filter/genai_only]
+      processors: [filter/genai_only, batch]
       exporters: [span_metrics, signal_to_metrics]
     metrics:
       receivers: [span_metrics, signal_to_metrics]
