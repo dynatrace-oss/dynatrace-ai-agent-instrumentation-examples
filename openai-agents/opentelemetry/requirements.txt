@@ -1,4 +1,4 @@
-openai-agents==0.26.2
+openai-agents==0.27.0
 pydantic
 fastapi
 uvicorn
