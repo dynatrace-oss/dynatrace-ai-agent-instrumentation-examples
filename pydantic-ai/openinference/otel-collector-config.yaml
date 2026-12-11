@@ -14,14 +14,38 @@ processors:
           - set(attributes["gen_ai.provider.name"], "aws.bedrock") where attributes["gen_ai.provider.name"] == "bedrock"
           - set(attributes["gen_ai.system"], "aws.bedrock") where attributes["gen_ai.system"] == "bedrock"
 
-  # pydantic-ai already emits gen_ai.* natively. The OpenInference processor adds the
-  # same data again as llm.*; drop that copy so Grail stores each value once.
-  transform/cleanup_raw_attrs:
+  # pydantic-ai reports reasoning tokens only as gen_ai.usage.details.*, which the
+  # OpenInference processor maps to llm.token_count.completion_details.reasoning.
+  # Copy it to the OTel GenAI name. Also copy pydantic-ai's cache_creation count to
+  # the current OTel name, cache_write. Never overwrites a native value.
+  transform/usage_details:
     error_mode: ignore
     trace_statements:
       - context: span
         statements:
-          - delete_matching_keys(attributes, "^llm\\..*")
+          - set(attributes["gen_ai.usage.reasoning.output_tokens"], attributes["llm.token_count.completion_details.reasoning"]) where attributes["llm.token_count.completion_details.reasoning"] != nil and attributes["gen_ai.usage.reasoning.output_tokens"] == nil
+          - set(attributes["gen_ai.usage.cache_write.input_tokens"], attributes["gen_ai.usage.cache_creation.input_tokens"]) where attributes["gen_ai.usage.cache_creation.input_tokens"] != nil and attributes["gen_ai.usage.cache_write.input_tokens"] == nil
+
+  # Drop OpenInference llm.* attributes whose gen_ai.* counterpart is set. llm.*
+  # without a counterpart (e.g. llm.invocation_parameters, llm.token_count.total) is
+  # kept. Keep after every processor that reads llm.*.
+  transform/drop_duplicate_llm_attrs:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - delete_key(attributes, "llm.token_count.prompt") where attributes["gen_ai.usage.input_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.completion") where attributes["gen_ai.usage.output_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.prompt_details.cache_read") where attributes["gen_ai.usage.cache_read.input_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.prompt_details.cache_write") where attributes["gen_ai.usage.cache_write.input_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.completion_details.reasoning") where attributes["gen_ai.usage.reasoning.output_tokens"] != nil
+          - delete_key(attributes, "llm.model_name") where attributes["gen_ai.request.model"] != nil
+          - delete_key(attributes, "llm.provider") where attributes["gen_ai.provider.name"] != nil
+          - delete_key(attributes, "llm.system") where attributes["gen_ai.provider.name"] != nil
+          - delete_key(attributes, "llm.finish_reason") where attributes["gen_ai.response.finish_reasons"] != nil
+          - delete_matching_keys(attributes, "^llm\\.input_messages\\..*") where attributes["gen_ai.input.messages"] != nil
+          - delete_matching_keys(attributes, "^llm\\.output_messages\\..*") where attributes["gen_ai.output.messages"] != nil
+          - delete_matching_keys(attributes, "^llm\\.tools\\..*") where attributes["gen_ai.tool.definitions"] != nil
 
   # pydantic-ai sends the system prompt as the first role=system entry of
   # gen_ai.input.messages. Move it to gen_ai.system_instructions.
@@ -108,7 +132,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [transform/provider_semconv, transform/cleanup_raw_attrs, transform/system_instructions]
+      processors: [transform/usage_details, transform/provider_semconv, transform/system_instructions, transform/drop_duplicate_llm_attrs]
       exporters: [debug, otlp_http/dynatrace]
     traces/genai_metrics:
       receivers: [otlp]

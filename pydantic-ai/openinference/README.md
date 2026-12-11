@@ -113,13 +113,14 @@ Pydantic AI already emits OpenTelemetry GenAI attributes (`gen_ai.*`) when `Agen
 | `chat <model>` | `chat` | `LLM` |
 | `running tool` | `execute_tool` | `TOOL` |
 
-The collector ([`otel-collector-config.yaml`](otel-collector-config.yaml)) changes three things:
+The collector ([`otel-collector-config.yaml`](otel-collector-config.yaml)) changes four things:
 
 | Processor | What it does |
 |---|---|
+| `transform/usage_details` | Copies reasoning tokens to `gen_ai.usage.reasoning.output_tokens`. Pydantic AI reports them only as `gen_ai.usage.details.*`, so the value comes from OpenInference's `llm.token_count.completion_details.reasoning`. Also copies `gen_ai.usage.cache_creation.input_tokens` to the current OTel name, `gen_ai.usage.cache_write.input_tokens`. |
 | `transform/provider_semconv` | Maps Pydantic AI's provider value `bedrock` to `aws.bedrock`. |
-| `transform/cleanup_raw_attrs` | Drops the `llm.*` copies. They repeat the `gen_ai.*` values. |
 | `transform/system_instructions` | Moves the system prompt from `gen_ai.input.messages` to `gen_ai.system_instructions`. |
+| `transform/drop_duplicate_llm_attrs` | Drops each `llm.*` attribute only when its `gen_ai.*` counterpart is set. `llm.*` attributes without a counterpart, such as `llm.invocation_parameters` and `llm.token_count.total`, stay. |
 
 `openinference.span.kind`, `session.id`, `input.value`, and `output.value` stay on the spans.
 
@@ -142,7 +143,7 @@ Both use delta temporality. Dynatrace rejects cumulative OTLP metrics.
 
 - `OPENINFERENCE_ENABLE_GENAI_SEMCONV` has no effect here. This processor does not create spans; Pydantic AI does, and it already writes `gen_ai.*`.
 - `OpenInferenceSpanProcessor` sets the status of every span that is not an error to `OK`.
-- To keep the `llm.*` attributes, for example for Phoenix, remove `transform/cleanup_raw_attrs` from the collector config.
+- To keep all `llm.*` attributes, for example for Phoenix, remove `transform/drop_duplicate_llm_attrs` from the collector config.
 
 ---
 
