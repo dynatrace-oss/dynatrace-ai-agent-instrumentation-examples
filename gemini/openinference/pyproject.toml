@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
     "google-genai==2.34.0",
-    "openinference-instrumentation-google-genai==1.6.4",
-    "opentelemetry-sdk==1.45.2",
-    "opentelemetry-exporter-otlp==1.45.2",
+    "openinference-instrumentation-google-genai==1.7.2",
+    "opentelemetry-sdk==1.46.1",
+    "opentelemetry-exporter-otlp==1.46.1",
 ]
