@@ -1,0 +1,165 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # OPENINFERENCE_ENABLE_GENAI_SEMCONV does not map reasoning tokens, so map them
+  # from the OpenInference attribute. Keep first in the traces pipeline: later
+  # processors may drop the llm.* source.
+  transform/reasoning_tokens:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["gen_ai.usage.reasoning.output_tokens"], attributes["llm.token_count.completion_details.reasoning"]) where attributes["llm.token_count.completion_details.reasoning"] != nil and attributes["gen_ai.usage.reasoning.output_tokens"] == nil
+
+  # The JS core writes cache writes under the old name
+  # gen_ai.usage.cache_creation.input_tokens; copy it to the current semconv name.
+  transform/cache_write_tokens:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["gen_ai.usage.cache_write.input_tokens"], attributes["gen_ai.usage.cache_creation.input_tokens"]) where attributes["gen_ai.usage.cache_creation.input_tokens"] != nil and attributes["gen_ai.usage.cache_write.input_tokens"] == nil
+          - delete_key(attributes, "gen_ai.usage.cache_creation.input_tokens") where attributes["gen_ai.usage.cache_write.input_tokens"] != nil
+
+  # AI Observability requires gen_ai.response.model; copy the request model when
+  # the streamed response did not report one.
+  transform/response_model:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["gen_ai.response.model"], attributes["gen_ai.request.model"]) where attributes["gen_ai.request.model"] != nil and attributes["gen_ai.response.model"] == nil
+
+  # OpenInference keeps the system prompt inside gen_ai.input.messages; lift it
+  # into gen_ai.system_instructions.
+  transform/system_instructions:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(cache["input_messages"], ParseJSON(attributes["gen_ai.input.messages"])) where attributes["gen_ai.input.messages"] != nil and attributes["gen_ai.system_instructions"] == nil
+          - set(attributes["gen_ai.system_instructions"], String(cache["input_messages"][0]["parts"])) where cache["input_messages"] != nil and cache["input_messages"][0]["role"] == "system"
+
+  # Drop OpenInference llm.* attributes whose gen_ai.* counterpart is set, so spans
+  # keep only the GenAI semantic conventions. llm.* attributes without a
+  # counterpart (e.g. llm.invocation_parameters, llm.cost.*) are kept. Keep after
+  # every processor that reads llm.*.
+  transform/drop_duplicate_llm_attrs:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - delete_key(attributes, "llm.token_count.prompt") where attributes["gen_ai.usage.input_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.completion") where attributes["gen_ai.usage.output_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.prompt_details.cache_read") where attributes["gen_ai.usage.cache_read.input_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.prompt_details.cache_write") where attributes["gen_ai.usage.cache_write.input_tokens"] != nil
+          - delete_key(attributes, "llm.token_count.completion_details.reasoning") where attributes["gen_ai.usage.reasoning.output_tokens"] != nil
+          - delete_key(attributes, "llm.model_name") where attributes["gen_ai.request.model"] != nil
+          - delete_key(attributes, "llm.request.model_name") where attributes["gen_ai.request.model"] != nil
+          - delete_key(attributes, "llm.response.model_name") where attributes["gen_ai.response.model"] != nil
+          - delete_key(attributes, "llm.provider") where attributes["gen_ai.provider.name"] != nil
+          - delete_key(attributes, "llm.system") where attributes["gen_ai.provider.name"] != nil
+          - delete_key(attributes, "llm.finish_reason") where attributes["gen_ai.response.finish_reasons"] != nil
+          - delete_matching_keys(attributes, "^llm\\.input_messages\\..*") where attributes["gen_ai.input.messages"] != nil
+          - delete_matching_keys(attributes, "^llm\\.output_messages\\..*") where attributes["gen_ai.output.messages"] != nil
+          - delete_matching_keys(attributes, "^llm\\.tools\\..*") where attributes["gen_ai.tool.definitions"] != nil
+
+  # Extract Azure OpenAI content-filter results embedded in output.value so they
+  # are queryable in DQL without reparsing the full output payload.
+  transform/output_prompt_results:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["temp.output_value"], ParseJSON(attributes["output.value"])) where attributes["output.value"] != nil
+          - set(attributes["gen_ai.prompt.prompt_filter_results"], String(attributes["temp.output_value"]["prompt_filter_results"])) where attributes["temp.output_value"]["prompt_filter_results"] != nil
+          - delete_key(attributes, "temp.output_value")
+
+  # Keep only spans that represent model calls for the metrics branch. With
+  # OPENINFERENCE_ENABLE_GENAI_SEMCONV=true, OpenInference emits gen_ai.*
+  # attributes natively, so no llm.* -> gen_ai.* normalization is required.
+  filter/genai_only:
+    error_mode: ignore
+    traces:
+      span:
+        - attributes["gen_ai.request.model"] == nil
+
+  batch:
+    send_batch_size: 512
+    timeout: 5s
+
+connectors:
+  # Derive gen_ai.client.operation.duration from span durations.
+  span_metrics:
+    namespace: gen_ai.client.operation
+    aggregation_temporality: AGGREGATION_TEMPORALITY_DELTA
+    histogram:
+      unit: s
+      explicit:
+        buckets: [100ms, 250ms, 500ms, 1s, 2s, 5s, 10s, 30s, 60s]
+    dimensions:
+      - name: gen_ai.request.model
+      - name: gen_ai.response.model
+      - name: gen_ai.provider.name
+      - name: gen_ai.operation.name
+    metrics_flush_interval: 15s
+
+  # Derive gen_ai.client.token.usage from native gen_ai.usage.* attributes.
+  signal_to_metrics:
+    spans:
+      - name: gen_ai.client.token.usage
+        description: "Number of tokens used per model call, by direction"
+        unit: "{token}"
+        conditions:
+          - attributes["gen_ai.usage.input_tokens"] != nil
+        sum:
+          value: Int(attributes["gen_ai.usage.input_tokens"])
+          monotonic: true
+        attributes:
+          - key: gen_ai.token.type
+            default_value: input
+          - key: gen_ai.request.model
+          - key: gen_ai.response.model
+          - key: gen_ai.provider.name
+          - key: gen_ai.operation.name
+      - name: gen_ai.client.token.usage
+        description: "Number of tokens used per model call, by direction"
+        unit: "{token}"
+        conditions:
+          - attributes["gen_ai.usage.output_tokens"] != nil
+        sum:
+          value: Int(attributes["gen_ai.usage.output_tokens"])
+          monotonic: true
+        attributes:
+          - key: gen_ai.token.type
+            default_value: output
+          - key: gen_ai.request.model
+          - key: gen_ai.response.model
+          - key: gen_ai.provider.name
+          - key: gen_ai.operation.name
+
+exporters:
+  debug:
+    verbosity: detailed
+  otlp_http/dynatrace:
+    endpoint: ${env:DT_ENDPOINT}/api/v2/otlp
+    headers:
+      Authorization: "Api-Token ${env:DT_API_TOKEN}"
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [transform/reasoning_tokens, transform/cache_write_tokens, transform/response_model, transform/system_instructions, transform/output_prompt_results, transform/drop_duplicate_llm_attrs, batch]
+      exporters: [debug, otlp_http/dynatrace]
+    traces/genai_metrics:
+      receivers: [otlp]
+      processors: [filter/genai_only, batch]
+      exporters: [span_metrics, signal_to_metrics]
+    metrics:
+      receivers: [span_metrics, signal_to_metrics]
+      exporters: [otlp_http/dynatrace]
