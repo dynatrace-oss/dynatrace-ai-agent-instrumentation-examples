@@ -3,6 +3,6 @@ fastapi
 uvicorn[standard]
 python-dotenv
 boto3==1.44.23
-openai==3.66.0
+openai==3.68.0
 opentelemetry-sdk
 opentelemetry-exporter-otlp-proto-http
