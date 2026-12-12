@@ -8,7 +8,7 @@ dependencies = [
     "bedrock-agentcore",
     "boto3==1.44.23",
     "langchain-aws",
-    "langgraph==1.3.2",
+    "langgraph==1.3.3",
     "ddgs",
     "oneagent-sdk",
     "fastapi",
