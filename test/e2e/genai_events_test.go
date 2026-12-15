@@ -78,12 +78,26 @@ func pollGenAIEvent(t *testing.T, service, spanID string) map[string]interface{}
 		genAIEventsFetch(), genAIEventType, service, testRunID, spanID,
 	)
 
-	records, err := dtClient.PollUntilSpans(ctx, dql, 15*time.Second)
-	if err != nil {
-		t.Fatalf("no %s event extracted for span %s of %q (are the genai.events feature flags enabled on this tenant?): %v",
-			genAIEventType, spanID, service, err)
+	var lastErr error
+	for {
+		records, err := dtClient.Execute(ctx, dql)
+		if err == nil && len(records) > 0 {
+			return records[0]
+		}
+		if err != nil {
+			// A missing token scope never resolves by waiting.
+			if strings.Contains(err.Error(), "NOT_AUTHORIZED_FOR_TABLE") {
+				t.Fatalf("DT_API_TOKEN lacks the storage:bizevents:read scope needed to query GenAI events: %v", err)
+			}
+			lastErr = err
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("no %s event extracted for span %s of %q (are the genai.events feature flags enabled on this tenant?); last query error: %v",
+				genAIEventType, spanID, service, lastErr)
+		case <-time.After(15 * time.Second):
+		}
 	}
-	return records[0]
 }
 
 // assertGenAIEvent verifies the constant fields written by the extraction and
