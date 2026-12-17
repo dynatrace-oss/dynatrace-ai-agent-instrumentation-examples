@@ -1,0 +1,22 @@
+{
+  "name": "openai-openinference-js",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpenAI haiku demo instrumented with OpenInference for Node.js, exporting gen_ai.* spans to Dynatrace",
+  "main": "app.js",
+  "scripts": {
+    "start": "node --require ./instrumentation.js app.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@arizeai/openinference-core": "2.9.3",
+    "@arizeai/openinference-instrumentation-openai": "4.7.3",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/exporter-trace-otlp-proto": "0.302.0",
+    "@opentelemetry/resources": "3.1.2",
+    "@opentelemetry/sdk-node": "0.302.0",
+    "openai": "7.72.0"
+  }
+}
