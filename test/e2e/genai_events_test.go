@@ -94,32 +94,10 @@ func pollGenAIEvent(t *testing.T, service, spanID string) map[string]interface{}
 		}
 		select {
 		case <-ctx.Done():
-			logGenAIEventDiagnostics(t, service)
 			t.Fatalf("no %s event extracted for span %s of %q (are the genai.events feature flags enabled on this tenant?); last query error: %v",
 				genAIEventType, spanID, service, lastErr)
 		case <-time.After(15 * time.Second):
 		}
-	}
-}
-
-// logGenAIEventDiagnostics logs how many genai.prompt events exist for the
-// service with progressively fewer filters, to tell "flags off / no access to the
-// bucket" apart from "events exist but the test's filters miss them".
-func logGenAIEventDiagnostics(t *testing.T, service string) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-
-	base := fmt.Sprintf("| filter event.type == %q\n| filter service.name == %q\n", genAIEventType, service)
-	queries := map[string]string{
-		"service, bucket":           genAIEventsFetch() + "\n" + base + "| summarize c = count()",
-		"service, any bucket":       `fetch bizevents, from: now()-30m` + "\n" + base + "| summarize c = count()",
-		"service, bucket, this run": genAIEventsFetch() + "\n" + base + fmt.Sprintf("| filter test.run.id == %q\n| summarize c = count()", testRunID),
-		"any service, bucket, 30m":  genAIEventsFetch() + "\n" + fmt.Sprintf("| filter event.type == %q\n| summarize c = count()", genAIEventType),
-	}
-	for name, dql := range queries {
-		records, err := dtClient.Execute(ctx, dql)
-		t.Logf("diagnostic %-26s records=%v err=%v", name, records, err)
 	}
 }
 
