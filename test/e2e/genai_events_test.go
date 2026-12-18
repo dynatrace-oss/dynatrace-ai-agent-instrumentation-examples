@@ -73,8 +73,9 @@ func pollGenAIEvent(t *testing.T, service, spanID string) map[string]interface{}
 	defer cancel()
 
 	// test.run.id is a span resource attribute and is copied onto the event.
+	// span.id is a uid on events, so it must be compared via toUid.
 	dql := fmt.Sprintf(
-		"%s\n| filter event.type == %q\n| filter service.name == %q\n| filter test.run.id == %q\n| filter span.id == %q\n| fieldsAdd bucket = dt.system.bucket\n| limit 1",
+		"%s\n| filter event.type == %q\n| filter service.name == %q\n| filter test.run.id == %q\n| filter span.id == toUid(%q)\n| fieldsAdd bucket = dt.system.bucket\n| limit 1",
 		genAIEventsFetch(), genAIEventType, service, testRunID, spanID,
 	)
 
