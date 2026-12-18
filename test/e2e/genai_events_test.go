@@ -20,18 +20,12 @@ const (
 	genAIEventsPipeline = "genai.events:default"
 )
 
-// genAIEventsFetch is the DQL fetch statement for the event records.
-// Override with E2E_GENAI_EVENTS_FETCH if the records are served from another
-// table than bizevents.
-func genAIEventsFetch() string {
-	return envOr("E2E_GENAI_EVENTS_FETCH", `fetch bizevents, bucket:{"`+genAIEventBucket+`"}, from: now()-30m`)
-}
-
 // TestGenAIEventsExtraction checks that OpenPipeline extracts a genai.prompt
 // event from an OpenInference GenAI span that carries prompt content.
 //
-// It requires the genai.events feature flags on the tenant under test; without
-// them no records are produced and the test times out.
+// It requires GenAI event extraction to be enabled on the tenant under test;
+// without it no records are produced and the test fails after the poll timeout
+// rather than skipping.
 func TestGenAIEventsExtraction(t *testing.T) {
 	const service = "openai/openinference"
 	startCLIApp(t, service)
@@ -39,7 +33,7 @@ func TestGenAIEventsExtraction(t *testing.T) {
 	// Anchor span: the span the event must have been extracted from.
 	span := pollAnchorSpan(t, `fetch spans, from: now()-10m
 | filter service.name == "`+service+`"
-| filter isNotNull(gen_ai.input.messages)
+| filter isNotNull(gen_ai.input.messages) and isNotNull(gen_ai.request.model)
 | filter isNull(span.status_code) or span.status_code != "error"
 | sort timestamp desc
 | limit 1`)
@@ -75,8 +69,8 @@ func pollGenAIEvent(t *testing.T, service, spanID string) map[string]interface{}
 	// test.run.id is a span resource attribute and is copied onto the event.
 	// span.id is a uid on events, so it must be compared via toUid.
 	dql := fmt.Sprintf(
-		"%s\n| filter event.type == %q\n| filter service.name == %q\n| filter test.run.id == %q\n| filter span.id == toUid(%q)\n| fieldsAdd bucket = dt.system.bucket\n| limit 1",
-		genAIEventsFetch(), genAIEventType, service, testRunID, spanID,
+		"fetch bizevents, bucket:{%q}, from: now()-30m\n| filter event.type == %q\n| filter service.name == %q\n| filter test.run.id == %q\n| filter span.id == toUid(%q)\n| limit 1",
+		genAIEventBucket, genAIEventType, service, testRunID, spanID,
 	)
 
 	var lastErr error
@@ -94,7 +88,7 @@ func pollGenAIEvent(t *testing.T, service, spanID string) map[string]interface{}
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatalf("no %s event extracted for span %s of %q (are the genai.events feature flags enabled on this tenant?); last query error: %v",
+			t.Fatalf("no %s event extracted for span %s of %q (is GenAI event extraction enabled on this tenant?); last query error: %v",
 				genAIEventType, spanID, service, lastErr)
 		case <-time.After(15 * time.Second):
 		}
@@ -106,12 +100,11 @@ func pollGenAIEvent(t *testing.T, service, spanID string) map[string]interface{}
 func assertGenAIEvent(t *testing.T, event, span map[string]interface{}) {
 	t.Helper()
 
+	// event.type, service.name, span.id and the bucket are already guaranteed by
+	// the poll query.
 	want := map[string]string{
-		"event.type":             genAIEventType,
 		"event.provider":         genAIEventProvider,
 		"dt.openpipeline.source": genAIEventSource,
-		"bucket":                 genAIEventBucket, // dt.system.bucket, added by the query
-		"service.name":           fmt.Sprint(span["service.name"]),
 	}
 	for field, expected := range want {
 		if got := fmt.Sprint(event[field]); got != expected {
@@ -129,7 +122,7 @@ func assertGenAIEvent(t *testing.T, event, span map[string]interface{}) {
 	}
 
 	// Span attributes are copied onto the record (INCLUDE_ALL).
-	for _, field := range []string{"gen_ai.input.messages", "trace.id", "span.id"} {
+	for _, field := range []string{"gen_ai.input.messages", "trace.id"} {
 		if event[field] == nil {
 			t.Errorf("event is missing span attribute %s", field)
 		}
