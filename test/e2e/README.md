@@ -27,7 +27,7 @@ cp .env.sample .env
 |----------|-------------|
 | `DT_ENDPOINT` | Classic tenant URL, e.g. `https://abc12345.live.dynatrace.com`. Used by the OTel collector and OneAgent installer. |
 | `DT_APPS_ENDPOINT` | Platform/apps URL, e.g. `https://abc12345.apps.dynatrace.com`. Used by the DQL query client. |
-| `DT_API_TOKEN` | OAuth token with scopes: `storage:spans:read`, `storage:buckets:read`, `storage:events:read`, `storage:metrics:read`, `storage:metrics:write`, `openpipeline:traces:ingest`, `openpipeline:logs:ingest`, `openpipeline:events:ingest`, `openpipeline:metrics:ingest` |
+| `DT_API_TOKEN` | OAuth token with scopes: `storage:spans:read`, `storage:buckets:read`, `storage:events:read`, `storage:bizevents:read` (GenAI events test), `storage:metrics:read`, `storage:metrics:write`, `openpipeline:traces:ingest`, `openpipeline:logs:ingest`, `openpipeline:events:ingest`, `openpipeline:metrics:ingest` |
 | `MAX_RUNS` | Number of LLM invocations per run. Set to `1` for local runs to avoid flooding Dynatrace with data. |
 | `OTEL_SERVICE_NAME` | Service name stamped on OTel spans — must match the `service.name` filter in the test's DQL query. Conventionally set to `<sdk>/<instrumentation>` (e.g. `aws-bedrock/opentelemetry`). |
 
