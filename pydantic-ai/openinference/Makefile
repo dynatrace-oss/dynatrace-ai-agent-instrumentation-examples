@@ -12,7 +12,7 @@ DT_API_TOKEN        ?= dt0c01.*****
 # Dynatrace Bindplane Distribution of OpenTelemetry Collector (DBDOT). Same pin as anthropic/openinference:
 # tracks OTel contrib v0.162.0 and bundles the signal_to_metrics
 # connector. Pinned so a version bump surfaces telemetry regressions in the e2e test.
-override COLLECTOR_IMAGE     := ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.5.1
+override COLLECTOR_IMAGE     := ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.6.3
 override COLLECTOR_CONTAINER := bindplane-otel-collector-pydantic-ai-oi
 
 .PHONY: run build push request stop logs install help
