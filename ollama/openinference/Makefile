@@ -15,7 +15,7 @@ OLLAMA_HOST      ?= http://localhost:11434
 # openinference examples in this repo — tracks OTel contrib v0.162.0 and bundles
 # signal_to_metrics connector. Pinned so a version bump surfaces regressions in
 # the e2e test. Spans are already gen_ai.* natively (OPENINFERENCE_ENABLE_GENAI_SEMCONV=true in main.py).
-override COLLECTOR_IMAGE     := ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.5.1
+override COLLECTOR_IMAGE     := ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.6.3
 override COLLECTOR_CONTAINER := bindplane-otel-collector-ollama
 
 .PHONY: install run build push request stop logs help

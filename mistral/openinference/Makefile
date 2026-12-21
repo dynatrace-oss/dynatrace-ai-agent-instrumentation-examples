@@ -15,7 +15,7 @@ BUILD_PLATFORM      ?= linux/amd64
 # Dynatrace Bindplane Distribution of OpenTelemetry Collector (DBDOT). Bundles the
 # signal_to_metrics connector used below. Pinned so a version bump surfaces
 # regressions in the e2e test.
-override COLLECTOR_IMAGE     := ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.5.1
+override COLLECTOR_IMAGE     := ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.6.3
 override COLLECTOR_CONTAINER := bindplane-otel-collector
 
 .PHONY: run build push request stop logs install help
