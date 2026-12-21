@@ -34,7 +34,7 @@ The framework emits the two `gen_ai.client.*` metrics natively but none of the G
 | `gen_ai.execute_tool.duration` | spans with `gen_ai.operation.name == "execute_tool"` | `s` |
 | `gen_ai.invoke_workflow.duration` | spans with `gen_ai.operation.name == "invoke_workflow"` | `s` |
 
-All three are Histogram instruments at Development stability in the [GenAI metrics semconv](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md).
+All three are Histogram instruments at Development stability in the [GenAI metrics semconv](https://github.com/open-telemetry/semantic-conventions-genai/tree/main/docs/gen-ai/registry/metrics).
 
 Each connector also emits a `<namespace>.calls` counter, and `spanmetrics` has no config key to disable it. Those three counters are not spec metrics and nothing queries them, so a `filter/drop_derived_calls` processor drops them on the metrics pipeline before export. It matches the three names exactly rather than a `*.calls` pattern, so it cannot swallow the `inference_calls` / `tool_calls` metrics below.
 
