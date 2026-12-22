@@ -9,11 +9,12 @@ func TestLiteLLMOneAgent(t *testing.T) {
 	startApp(t, "litellm/oneagent")
 	triggerHaiku(t, true)
 
-	// The OneAgent LiteLLM sensor always reports gen_ai.provider.name "litellm".
+	// OneAgent 1.351 reports gen_ai.provider.name "litellm"; 1.353+ reports the
+	// upstream provider (here "groq").
 	auditSpan(t, "litellm", "oneagent", GenericProfile,
 		`fetch spans, from: now()-10m
 | filter service.name == "litellm/oneagent"
-| filter gen_ai.provider.name == "litellm"
+| filter in(gen_ai.provider.name, "litellm", "groq")
 | filter gen_ai.operation.name == "chat"
 | filter dt.openpipeline.source == "oneagent"
 | filter isNotNull(gen_ai.request.model)
