@@ -18,7 +18,7 @@ func TestAWSBedrockAgentsOneAgent(t *testing.T) {
 	auditSpan(t, "aws-bedrock-agents", "oneagent", GenericProfile,
 		`fetch spans, from: now()-10m
 | filter service.name == "aws-bedrock-agents/oneagent"
-| filter (gen_ai.provider.name == "aws_bedrock") and dt.openpipeline.source == "oneagent"
+| filter (gen_ai.provider.name == "aws.bedrock") and dt.openpipeline.source == "oneagent"
 | filter isNotNull(gen_ai.request.model)
 | filter isNotNull(dt.smartscape.service)
 | filter isNull(span.status_code) or span.status_code != "error"
@@ -30,7 +30,7 @@ func TestAWSBedrockAgentsOneAgent(t *testing.T) {
 	auditOneAgentGuardrailSpan(t, "aws-bedrock-agents", "oneagent",
 		`fetch spans, from: now()-10m
 | filter service.name == "aws-bedrock-agents/oneagent"
-| filter (gen_ai.provider.name == "aws_bedrock") and dt.openpipeline.source == "oneagent"
+| filter (gen_ai.provider.name == "aws.bedrock") and dt.openpipeline.source == "oneagent"
 | filter isNotNull(gen_ai.request.model)
 | filter isNotNull(dt.smartscape.service)
 | sort start_time desc
