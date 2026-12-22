@@ -21,7 +21,7 @@ func TestMistralOneAgent(t *testing.T) {
 	auditSpan(t, "mistral", "oneagent", GenericProfile,
 		`fetch spans, from: now()-10m
 | filter service.name == "mistral/oneagent"
-| filter (gen_ai.provider.name == "mistralai" or gen_ai.system == "mistralai") and dt.openpipeline.source == "oneagent"
+| filter (in(gen_ai.provider.name, "mistral", "mistralai") or gen_ai.system == "mistralai") and dt.openpipeline.source == "oneagent"
 | filter isNotNull(gen_ai.request.model)
 | filter isNotNull(dt.smartscape.service)
 | sort timestamp desc
