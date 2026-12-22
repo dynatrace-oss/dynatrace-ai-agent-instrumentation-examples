@@ -406,10 +406,13 @@ wheels = [
 ]
 
 [[package]]
-name = "cuid"
-version = "0.4"
+name = "cuid2"
+version = "2.3.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/55/ca/d323556e2bf9bfb63219fbb849ce61bb830cc42d1b25b91cde3815451b91/cuid-0.4.tar.gz", hash = "sha256:74eaba154916a2240405c3631acee708c263ef8fa05a86820b87d0f59f84e978", size = 4986, upload-time = "2023-03-06T00:41:12.708Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6e/e2/2d53c604e296ac60d68ea6b3a8eafc744cfecf0731d23a63246f035e08c4/cuid2-2.3.0.tar.gz", hash = "sha256:7409caadbd83682f94eb2a2a7421b29bc72ff3d7535ce914cd134d9703828c2c", size = 18696, upload-time = "2026-11-07T16:43:06.623Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2c/84/bd5e8d7c4de1c1c702da66e971e4f8b0523abb2f752ccccaf82cf3d595c5/cuid2-2.3.0-py3-none-any.whl", hash = "sha256:e9c1bf8a4259e4e76186ee90a8bf785bbf0b6f5b82e1d8516e9da3ae88996820", size = 19577, upload-time = "2026-11-07T16:43:05.204Z" },
+]
 
 [[package]]
 name = "deprecated"
@@ -964,7 +967,7 @@ requires-dist = [
     { name = "fastapi", specifier = "==0.163.1" },
     { name = "langchain-openai", specifier = "==1.8.0" },
     { name = "langgraph", specifier = "==1.3.2" },
-    { name = "traceloop-sdk", specifier = "==0.63.0" },
+    { name = "traceloop-sdk", specifier = "==0.64.1" },
     { name = "uvicorn", specifier = "==0.54.0" },
 ]
 
@@ -2801,12 +2804,12 @@ wheels = [
 
 [[package]]
 name = "traceloop-sdk"
-version = "0.63.0"
+version = "0.64.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
     { name = "colorama" },
-    { name = "cuid" },
+    { name = "cuid2" },
     { name = "deprecated" },
     { name = "httpx" },
     { name = "jinja2" },
@@ -2857,9 +2860,9 @@ dependencies = [
     { name = "requests" },
     { name = "tenacity" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/56/d7/38dd4791453ee55f2aed2afd22191b59cd8f7cb852de60889979815fe995/traceloop_sdk-0.63.0.tar.gz", hash = "sha256:3b25c62f130543a3a8c1535a85bd423b9bdd98a87028b71eef05c8cb4fc66889", size = 352429, upload-time = "2026-11-05T10:12:04.681Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b5/b2/68f8bedfe3d47dbe74112f74b76e914edca05a6f8bc3f462acad12682c47/traceloop_sdk-0.64.1.tar.gz", hash = "sha256:85d08dcf5cd720b52afc7e0c5cff610118e4c56d3a6423d559f111c4a7dda499", size = 386127, upload-time = "2026-12-14T14:32:24.754Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8e/b6/7ed1015b59e186c2ef94cd9d4dcd9f62f594a657188f8841ad0b8462c6f2/traceloop_sdk-0.63.0-py3-none-any.whl", hash = "sha256:c4351fb54f175d00a1e8476145e11f27adfb6590ae3dbed02e8003c6dc3d73da", size = 92727, upload-time = "2026-11-05T10:12:03.165Z" },
+    { url = "https://files.pythonhosted.org/packages/57/49/b2a7bd5af34af9a6a1ca8a76f5e9a871fa262e3fd8e9c516494e2d89e6fe/traceloop_sdk-0.64.1-py3-none-any.whl", hash = "sha256:325d1d4b79d76ae43c373dadb675c7b6fe42654eaf91cd81caa6e58640940652", size = 95190, upload-time = "2026-12-14T14:32:22.81Z" },
 ]
 
 [[package]]

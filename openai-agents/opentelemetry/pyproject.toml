@@ -10,4 +10,5 @@ dependencies = [
     "opentelemetry-instrumentation-openai-agents-v2==0.1.0",
     "opentelemetry-sdk",
     "opentelemetry-exporter-otlp-proto-http",
+    "opentelemetry-instrumentation-logging",
 ]
