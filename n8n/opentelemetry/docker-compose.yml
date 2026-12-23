@@ -23,7 +23,7 @@ services:
 
   n8n:
     env_file: .env
-    image: docker.n8n.io/n8nio/n8n:2.50.17
+    image: docker.n8n.io/n8nio/n8n:2.50.19
     restart: always
     environment:
       - DB_TYPE=postgresdb
@@ -63,7 +63,7 @@ services:
     env_file: .env
     environment:
       - TEST_RUN_ID
-    image: ghcr.io/dynatrace/dynatrace-otel-collector/dynatrace-otel-collector:0.62.0
+    image: ghcr.io/dynatrace/dynatrace-otel-collector/dynatrace-otel-collector:0.63.0
     command: ["--config=/etc/otelcol/otel-collector-config.yaml"]
     volumes:
       - ./otel-collector-config.yaml:/etc/otelcol/otel-collector-config.yaml
