@@ -1,4 +1,4 @@
-pydantic-ai==2.83.0
+pydantic-ai==2.84.0
 fastapi
 uvicorn[standard]
 python-dotenv
