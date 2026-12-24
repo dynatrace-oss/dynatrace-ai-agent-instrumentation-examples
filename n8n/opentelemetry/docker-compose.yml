@@ -23,7 +23,7 @@ services:
 
   n8n:
     env_file: .env
-    image: docker.n8n.io/n8nio/n8n:2.50.19
+    image: docker.n8n.io/n8nio/n8n:2.50.20
     restart: always
     environment:
       - DB_TYPE=postgresdb
