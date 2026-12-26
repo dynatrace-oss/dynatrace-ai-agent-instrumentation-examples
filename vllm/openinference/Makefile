@@ -5,7 +5,7 @@ export
 PORT             ?= 8000
 SINK_PORT        ?= 14318
 MODEL            ?= Qwen/Qwen2.5-0.5B-Instruct
-VLLM_IMAGE       ?= vllm/vllm-openai-cpu:v0.35.0
+VLLM_IMAGE       ?= vllm/vllm-openai-cpu:v0.36.0
 VLLM_CONTAINER   ?= vllm-otel
 # Collector that derives gen_ai.client.* metrics from the client spans (OpenInference is span-only)
 COLLECTOR_IMAGE     ?= ghcr.io/dynatrace/dynatrace-bindplane-otel-collector:1.6.3
