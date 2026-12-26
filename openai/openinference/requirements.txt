@@ -1,4 +1,4 @@
 openai==3.76.1
-openinference-instrumentation-openai ==0.1.73
-opentelemetry-sdk ==1.45.2
-opentelemetry-exporter-otlp ==1.45.2
+openinference-instrumentation-openai ==0.1.81
+opentelemetry-sdk ==1.46.2
+opentelemetry-exporter-otlp ==1.46.2
