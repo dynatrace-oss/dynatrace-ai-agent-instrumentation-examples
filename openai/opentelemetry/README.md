@@ -29,7 +29,7 @@ Uses the [Traceloop SDK](https://github.com/traceloop/openllmetry) (OpenLLMetry)
 ## Prerequisites
 
 - A Dynatrace tenant — start a free trial at https://dt-url.net/trial
-- Python 3.10+
+- Python 3.11+
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
 - An OpenAI API key (or Azure OpenAI endpoint and key)
 
