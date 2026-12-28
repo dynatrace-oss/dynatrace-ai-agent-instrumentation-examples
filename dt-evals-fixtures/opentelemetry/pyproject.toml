@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
     "langchain-core==1.8.1",
-    "traceloop-sdk==0.63.0",
+    "traceloop-sdk==0.64.1",
     "fastapi==0.163.1",
     "uvicorn==0.54.0",
 ]
