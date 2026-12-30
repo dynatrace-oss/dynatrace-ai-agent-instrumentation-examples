@@ -1,4 +1,4 @@
-boto3==1.45.9
+boto3==1.45.10
 
 # openinference
 openinference-instrumentation==0.1.77
