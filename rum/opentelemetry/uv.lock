@@ -1548,19 +1548,19 @@ email = [
 
 [[package]]
 name = "pydantic-ai"
-version = "2.84.0"
+version = "2.85.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic-ai-slim", extra = ["anthropic", "cli", "evals", "google", "logfire", "mcp", "openai", "web"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2f/83/3f3efda64463a4df1dd37a55932830248902ab10a3a12e6d78459390d7f1/pydantic_ai-2.84.0.tar.gz", hash = "sha256:e853948352b76f4dae30b8a2f1c2ca94cf9d9a229069ad2322b92f5fb5fe1fe3", size = 34281, upload-time = "2026-12-23T00:23:59.852Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/da/c8/3ecceed0a48448701bae91f699e8f9aa319608589f89caad167a52c10075/pydantic_ai-2.85.0.tar.gz", hash = "sha256:43f9ac56b865e0fb196b5fc881981dcdb78f7f438bd764e22ee27703d84a3f91", size = 34656, upload-time = "2026-12-28T17:33:33.329Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ce/0f/530e5a82be730999900b6fe2232ab92821c094871a1c5c41c18c889e18dc/pydantic_ai-2.84.0-py3-none-any.whl", hash = "sha256:fab00ac86701dab0befbad6821fb743a4b3c385946fea81469affeb8f757e373", size = 10896, upload-time = "2026-12-23T00:23:47.716Z" },
+    { url = "https://files.pythonhosted.org/packages/09/74/3d3985b5c8573730fdf9fe3485730c13e6d4eea2240e95457196d5638893/pydantic_ai-2.85.0-py3-none-any.whl", hash = "sha256:09b11e3352ddeada4589f7531e51a3e4a5cbe8192f56ce481c25db42fdce8ab3", size = 10907, upload-time = "2026-12-28T17:33:21.13Z" },
 ]
 
 [[package]]
 name = "pydantic-ai-slim"
-version = "2.84.0"
+version = "2.85.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -1574,9 +1574,9 @@ dependencies = [
     { name = "truststore", marker = "sys_platform != 'emscripten'" },
     { name = "typing-inspection" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0f/dc/609ab0c41a2c33dd4698484410897d9412d82c063afb4a56b7c0f335da32/pydantic_ai_slim-2.84.0.tar.gz", hash = "sha256:4207244c0dd502b7119f932ce43035ce1b2dffbdf613f1332385fe74410ae8a7", size = 3796503, upload-time = "2026-12-23T00:24:05.567Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0a/f8/2504cdc38bc787ac19d429bd168034d590c402002a8af4c78fd7e1d725cd/pydantic_ai_slim-2.85.0.tar.gz", hash = "sha256:0e5d6321082aa17c92404c34187dbd286133859a0975a75670e9e07718057f49", size = 3875325, upload-time = "2026-12-28T17:33:38.178Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/af/26/03c0e56cf06dc240b068f3acc3c03e047fb4a7cf7c6966b65454b678f02c/pydantic_ai_slim-2.84.0-py3-none-any.whl", hash = "sha256:5e5b06f30effe07c188737d3b11086a74d6a5b4c2c180a8392d0d6ba78c5cc93", size = 4342938, upload-time = "2026-12-23T00:23:54.051Z" },
+    { url = "https://files.pythonhosted.org/packages/15/20/88654a3f830f9fceee4e822d68018f740cf8bd41febeca2e7c294f3a957a/pydantic_ai_slim-2.85.0-py3-none-any.whl", hash = "sha256:b03de27f6aa1c9962ff20221fd23a10f8c4fbf6f71cd917f0441f38f30f5ca57", size = 4424667, upload-time = "2026-12-28T17:33:27.824Z" },
 ]
 
 [package.optional-dependencies]
@@ -1750,7 +1750,7 @@ wheels = [
 
 [[package]]
 name = "pydantic-evals"
-version = "2.84.0"
+version = "2.85.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -1761,14 +1761,14 @@ dependencies = [
     { name = "pyyaml" },
     { name = "rich" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/02/2a/03e7471c249809c9daff9923c04b57e5c6887a1430a11cfbd94ddced85e9/pydantic_evals-2.84.0.tar.gz", hash = "sha256:f98df2644f6bc1e39a23f8c6ebda9ba01285582472e239abaa62684e277847c3", size = 118595, upload-time = "2026-12-23T00:24:07.054Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/44/18/7b572490a7249e305885a26af8d8aeaff0983f9fd28387d021004bb75dd1/pydantic_evals-2.85.0.tar.gz", hash = "sha256:dc62fd872d8083ab2e8154f6f7a990d4a13328588bfd3c7425d1f8042f9ce91e", size = 121532, upload-time = "2026-12-28T17:33:39.716Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/22/64/271bd3575ea7453bb00cb3f0ab1932a98a1248fb370d6ff0eb320b075867/pydantic_evals-2.84.0-py3-none-any.whl", hash = "sha256:0a16d12f3b48ad891941f6d38913f93b739658b5f8e2c33be4816716522fab4a", size = 135181, upload-time = "2026-12-23T00:23:55.861Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/f5/1ccd63cdd9d629a1620c81338f401ee5d6772876639b690550504f9d9b60/pydantic_evals-2.85.0-py3-none-any.whl", hash = "sha256:46b7f7a9bfde26266face9d73f41a1b1f2eb63c6dac1b10104e9181cd5fdeff9", size = 138251, upload-time = "2026-12-28T17:33:29.679Z" },
 ]
 
 [[package]]
 name = "pydantic-graph"
-version = "2.84.0"
+version = "2.85.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -1776,9 +1776,9 @@ dependencies = [
     { name = "pydantic" },
     { name = "typing-inspection" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/75/0b/d41edea6fe2c00c2e3820384aba5b2c06fa8bf06ab3629650d5bfafaff4a/pydantic_graph-2.84.0.tar.gz", hash = "sha256:e4d833c4206e65aa948062d3ea739d22dd7002394133582c2fb24e1f928d02ca", size = 49826, upload-time = "2026-12-23T00:24:08.126Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0e/99/a25b3a26a8b7d98eab007c58f4c76315fe10629032182365338c65f8ff72/pydantic_graph-2.85.0.tar.gz", hash = "sha256:832a077f0726f984261374422c228412c1aa5ac8699cbdbc5ba7aed2c29339bd", size = 53563, upload-time = "2026-12-28T17:33:40.642Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/dc/3d/77db38865822151c176d5619c188c6c683ad80f88befe042e9a3cd2b8e10/pydantic_graph-2.84.0-py3-none-any.whl", hash = "sha256:ed98271d58b0c881f45f18ce1981dc9f086db7a511cd18dccb1a0415f06f4e2d", size = 56959, upload-time = "2026-12-23T00:23:57.55Z" },
+    { url = "https://files.pythonhosted.org/packages/25/3d/2cf198400d067548e5e9ce8f02dfdf2c8403502c89d5ac82707650b7ff21/pydantic_graph-2.85.0-py3-none-any.whl", hash = "sha256:8382b0a6eab63171615039ab5a8a98f83ce795853ff89aac946c24a4332191ad", size = 60784, upload-time = "2026-12-28T17:33:31.175Z" },
 ]
 
 [[package]]
@@ -2261,7 +2261,7 @@ requires-dist = [
     { name = "opentelemetry-exporter-otlp-proto-http" },
     { name = "opentelemetry-sdk" },
     { name = "playwright", marker = "extra == 'demo'", specifier = "==1.65.2" },
-    { name = "pydantic-ai", specifier = "==2.84.0" },
+    { name = "pydantic-ai", specifier = "==2.85.0" },
     { name = "python-dotenv" },
     { name = "uvicorn", extras = ["standard"], specifier = "==0.54.0" },
 ]
