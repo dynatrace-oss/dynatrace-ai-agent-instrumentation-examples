@@ -70,7 +70,7 @@ requires-dist = [
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = "==1.45.2" },
     { name = "opentelemetry-instrumentation-fastapi", specifier = "==0.66b2" },
     { name = "opentelemetry-instrumentation-urllib3", specifier = "==0.66b2" },
-    { name = "strands-agents", specifier = "==1.71.0" },
+    { name = "strands-agents", specifier = "==1.72.0" },
     { name = "uvicorn", extras = ["standard"], specifier = "==0.54.0" },
 ]
 
@@ -1008,7 +1008,7 @@ wheels = [
 
 [[package]]
 name = "strands-agents"
-version = "1.71.0"
+version = "1.72.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "boto3" },
@@ -1025,9 +1025,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "watchdog" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/db/72/5890eae56711c027e5f2f967c66318148017a41990112058a136da4a9c31/strands_agents-1.71.0.tar.gz", hash = "sha256:3790db0a3e2d4eba9ca30210b45463df2945b81e3c8e04ab2ee6dbd36b8637da", size = 2361267, upload-time = "2026-12-23T19:43:19.758Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/38/e3/f70348ca88cbeac06030e9c8cad7ee46a881a2411bd0f25468be8fb9714e/strands_agents-1.72.0.tar.gz", hash = "sha256:c374507f1327c2813c23ea7bdf7c0655598969a9e0ed7774b050419cf805a439", size = 2358678, upload-time = "2026-12-31T15:11:15.873Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4c/a5/ed43c7e3eb7eaddfaaae42fc049b09bd239ea28aa1db0f18a6a92799ebb7/strands_agents-1.71.0-py3-none-any.whl", hash = "sha256:eea9fa5eb18017c0bc52efdc32fb7aaaec2565964c7ca230ee189b408cfc3c28", size = 1169614, upload-time = "2026-12-23T19:43:18.061Z" },
+    { url = "https://files.pythonhosted.org/packages/bb/8c/4feb9256debae885a1c45b3e0c3c713d0cabddce4b797db0855ff4ee8386/strands_agents-1.72.0-py3-none-any.whl", hash = "sha256:e8dce018a62a6d8a515bae8b76446b848dc16165b2609bd64b378aec086a2f95", size = 1168955, upload-time = "2026-12-31T15:11:13.938Z" },
 ]
 
 [[package]]
